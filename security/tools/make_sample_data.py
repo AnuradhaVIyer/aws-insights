@@ -1,0 +1,106 @@
+"""Generates the sample JSON files for the dashboard demo using the same report builder as the Lambda."""
+import json
+import os
+import sys
+from datetime import date, timedelta
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "lambda"))
+import lambda_function as L  # noqa: E402
+
+TODAY = date(2026, 10, 4)
+OUT = os.path.join(HERE, "..", "sample-data")
+
+ACCOUNT = {"id": "123456780001", "name": "acme-prod"}
+FAIL = {3: 6, 6: 1, 8: 2, 12: 1, 15: 2, 17: 2, 19: 4, 20: 1}
+FIXED = [
+    (5, "2026-09-12"),
+    (2, "2026-09-18"),
+    (10, "2026-09-26"),
+    (14, "2026-09-30"),
+    (18, "2026-10-01"),
+    (13, "2026-10-02"),
+]
+
+BASE = {
+    3: "svc-deploy", 6: "acme-public-assets", 8: "us-east-1:sg-0a1b2c", 12: "us-east-1:vpc-0d1e2f",
+    15: "us-east-1:vpc-0a1b2c", 17: "acme-logs", 19: "us-east-1:/aws/lambda/fn", 20: "no budgets defined",
+}
+
+
+REGIONS = ["us-east-1", "eu-central-1", "ap-south-1"]
+
+
+def fake_ids(cid, n):
+    ids = []
+    for i in range(n):
+        base = BASE.get(cid, "resource")
+        if base.startswith("us-east-1:"):
+            base = REGIONS[i % len(REGIONS)] + base[len("us-east-1"):]
+        ids.append(f"{base}-{i + 1:02d}")
+    return ids
+
+
+def results():
+    res = {}
+    for cid in L.CHECKS:
+        n = FAIL.get(cid, 0)
+        res[cid] = {"status": "fail" if n else "pass", "count": n, "resources": fake_ids(cid, min(n, 25)), "error": None}
+    return {ACCOUNT["id"]: res}
+
+
+def previous_report():
+    findings = []
+    for cid, n in FAIL.items():
+        age = 7 * (cid % 9 + 1)
+        findings.append({
+            "check_id": cid, "account_id": ACCOUNT["id"], "status": "open", "resources": n, "resource_ids": [],
+            "first_seen": (TODAY - timedelta(days=age)).isoformat(), "fixed_on": None,
+        })
+    for cid, fixed_on in FIXED:
+        findings.append({
+            "check_id": cid, "account_id": ACCOUNT["id"], "status": "fixed", "resources": 0, "resource_ids": [],
+            "first_seen": "2026-08-20", "fixed_on": fixed_on,
+        })
+    return {"findings": findings}
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    report = L.build_report("Sample Company", [ACCOUNT], results(), previous_report(), TODAY)
+    report["generated_at"] = "2026-10-04T02:00:00+00:00"
+    filename = f"security-{TODAY.isoformat()}.json"
+    s = report["summary"]
+
+    score_offsets = [22, 21, 19, 17, 17, 13, 11, 9, 8, 5, 2, 0]
+    open_offsets = [14, 13, 12, 11, 10, 8, 7, 6, 4, 3, 1, 0]
+    crit_offsets = [3, 3, 3, 2, 2, 2, 1, 1, 1, 1, 0, 0]
+    high_offsets = [5, 5, 4, 4, 4, 3, 3, 2, 2, 1, 1, 0]
+    history = []
+    for i in range(12):
+        d = TODAY - timedelta(days=7 * (11 - i))
+        history.append({
+            "date": d.isoformat(),
+            "score": s["score"] - score_offsets[i],
+            "open": s["open"] + open_offsets[i],
+            "critical": s["critical"] + crit_offsets[i],
+            "high": s["high"] + high_offsets[i],
+        })
+
+    manifest = L.update_manifest(None, report, filename)
+    manifest["source"] = "demo"
+    manifest["history"] = history
+    manifest["scans"] = [{"date": h["date"], "file": f"security-{h['date']}.json"} for h in history]
+
+    for old in os.listdir(OUT):
+        if old.startswith("security-"):
+            os.remove(os.path.join(OUT, old))
+    with open(os.path.join(OUT, filename), "w", encoding="utf-8") as fh:
+        json.dump(report, fh, indent=1)
+    with open(os.path.join(OUT, "security-manifest.json"), "w", encoding="utf-8") as fh:
+        json.dump(manifest, fh, indent=1)
+    print(f"score {s['score']}, open {s['open']}, critical {s['critical']}, high {s['high']}, fixed {s['fixed_recent']}")
+
+
+if __name__ == "__main__":
+    main()

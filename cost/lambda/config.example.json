@@ -1,0 +1,41 @@
+{
+  "period_workers": 2,
+  "customers": [
+    {
+      "name": "Example Company",
+      "budget_monthly": 12000,
+      "tag_keys": ["env", "cost-center"],
+      "refresh_months": 2,
+      "max_months": 13,
+      "include_today": false,
+      "exclude_charge_categories": [],
+      "export": {
+        "bucket": "customer-cost-exports",
+        "prefix": "cost-exports",
+        "name": "focus-daily",
+        "role_arn": "arn:aws:iam::111122223333:role/CostMeterReader",
+        "external_id": "replace-with-customer-external-id"
+      },
+      "output": {
+        "bucket": "yourbrand-costmeter-example",
+        "prefix": "data/cost/",
+        "role_arn": "arn:aws:iam::111122223333:role/CostMeterOutputWriter",
+        "external_id": "replace-with-customer-external-id"
+      },
+      "idle_scan": {
+        "regions": [],
+        "accounts": [
+          {
+            "name": "prod-core",
+            "role_arn": "arn:aws:iam::111122223333:role/CostMeterReadOnly",
+            "external_id": "replace-with-customer-external-id"
+          }
+        ]
+      },
+      "notify": {
+        "from": "reports@yourbrand.example",
+        "to": ["owner@customer.example"]
+      }
+    }
+  ]
+}

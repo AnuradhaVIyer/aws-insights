@@ -1,0 +1,320 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  AWS Insights customer-side setup. Creates the dashboard bucket and the roles that let the provider's
+  Lambda functions read configuration (security) and cost exports, and write dashboard data.
+
+Parameters:
+  ProviderAccountId:
+    Type: String
+    Description: 12-digit AWS account ID of the provider that runs the Lambda functions.
+    AllowedPattern: "^[0-9]{12}$"
+  ExternalId:
+    Type: String
+    Description: Shared secret supplied by the provider. Required in every role trust policy.
+    MinLength: 16
+    MaxLength: 64
+    AllowedPattern: "^[A-Za-z0-9_+=,.@:/-]+$"
+  DashboardBucketName:
+    Type: String
+    Description: Name of the bucket to create for the dashboards and their data. Must be globally unique.
+    MinLength: 3
+    MaxLength: 63
+    AllowedPattern: "^[a-z0-9][a-z0-9.-]*[a-z0-9]$"
+  EnableSecurity:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Create the roles for the security and compliance scan.
+  SecurityLambdaRoleName:
+    Type: String
+    Default: SecurityScannerLambdaRole
+    Description: Name of the provider's security Lambda execution role.
+  EnableCost:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Create the roles for the cost dashboard.
+  CostLambdaRoleName:
+    Type: String
+    Default: CostMeterLambdaRole
+    Description: Name of the provider's cost Lambda execution role.
+  ExportBucketName:
+    Type: String
+    Default: none
+    Description: Bucket that holds the Data Export (FOCUS). Required when EnableCost is true; leave as "none" otherwise.
+  ExportPrefix:
+    Type: String
+    Default: cost-exports
+    Description: S3 path prefix configured in the Data Export.
+  CreateExportBucket:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Create the export bucket with the policy AWS Data Exports needs. Deploy in the payer account.
+  EnableIdleScan:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Create a read-only role for the idle-resource scan (unattached volumes, unused addresses, idle load balancers).
+
+Conditions:
+  UseSecurity: !Equals [!Ref EnableSecurity, "true"]
+  UseCost: !Equals [!Ref EnableCost, "true"]
+  MakeExportBucket: !And
+    - !Equals [!Ref EnableCost, "true"]
+    - !Equals [!Ref CreateExportBucket, "true"]
+  UseIdleScan: !And
+    - !Equals [!Ref EnableCost, "true"]
+    - !Equals [!Ref EnableIdleScan, "true"]
+
+Rules:
+  ExportBucketRequiredForCost:
+    RuleCondition: !Equals [!Ref EnableCost, "true"]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref ExportBucketName, "none"]]
+        AssertDescription: ExportBucketName is required when EnableCost is true.
+
+Resources:
+  DashboardBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref DashboardBucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  DashboardBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DashboardBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt DashboardBucket.Arn
+              - !Sub "${DashboardBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": "false"
+
+  # ---------------------------------------------------------------- security
+  SecurityScanReadOnlyRole:
+    Type: AWS::IAM::Role
+    Condition: UseSecurity
+    Properties:
+      RoleName: SecurityScanReadOnly
+      Description: Read-only access for the AWS Insights security scan.
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/SecurityAudit
+        - arn:aws:iam::aws:policy/job-function/ViewOnlyAccess
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub "arn:aws:iam::${ProviderAccountId}:role/${SecurityLambdaRoleName}"
+            Action: "sts:AssumeRole"
+            Condition:
+              StringEquals:
+                "sts:ExternalId": !Ref ExternalId
+
+  SecurityScanOutputWriterRole:
+    Type: AWS::IAM::Role
+    Condition: UseSecurity
+    Properties:
+      RoleName: SecurityScanOutputWriter
+      Description: Lets the AWS Insights security scan write results into the dashboard bucket.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub "arn:aws:iam::${ProviderAccountId}:role/${SecurityLambdaRoleName}"
+            Action: "sts:AssumeRole"
+            Condition:
+              StringEquals:
+                "sts:ExternalId": !Ref ExternalId
+      Policies:
+        - PolicyName: WriteSecurityData
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ["s3:GetObject", "s3:PutObject"]
+                Resource: !Sub "${DashboardBucket.Arn}/data/security/*"
+              - Effect: Allow
+                Action: "s3:ListBucket"
+                Resource: !GetAtt DashboardBucket.Arn
+
+  # ---------------------------------------------------------------- cost
+  ExportBucket:
+    Type: AWS::S3::Bucket
+    Condition: MakeExportBucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref ExportBucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  ExportBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: MakeExportBucket
+    Properties:
+      Bucket: !Ref ExportBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EnableAWSDataExportsToWriteToS3AndCheckPolicy
+            Effect: Allow
+            Principal:
+              Service:
+                - bcm-data-exports.amazonaws.com
+                - billingreports.amazonaws.com
+            Action: ["s3:PutObject", "s3:GetBucketPolicy"]
+            Resource:
+              - !GetAtt ExportBucket.Arn
+              - !Sub "${ExportBucket.Arn}/*"
+            Condition:
+              StringLike:
+                "aws:SourceAccount": !Ref "AWS::AccountId"
+                "aws:SourceArn":
+                  - !Sub "arn:aws:cur:us-east-1:${AWS::AccountId}:definition/*"
+                  - !Sub "arn:aws:bcm-data-exports:us-east-1:${AWS::AccountId}:export/*"
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt ExportBucket.Arn
+              - !Sub "${ExportBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": "false"
+
+  CostMeterReaderRole:
+    Type: AWS::IAM::Role
+    Condition: UseCost
+    Properties:
+      RoleName: CostMeterReader
+      Description: Lets the AWS Insights cost Lambda read the Data Export files.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub "arn:aws:iam::${ProviderAccountId}:role/${CostLambdaRoleName}"
+            Action: "sts:AssumeRole"
+            Condition:
+              StringEquals:
+                "sts:ExternalId": !Ref ExternalId
+      Policies:
+        - PolicyName: ReadCostExport
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: "s3:GetObject"
+                Resource: !Sub "arn:aws:s3:::${ExportBucketName}/${ExportPrefix}/*"
+              - Effect: Allow
+                Action: "s3:ListBucket"
+                Resource: !Sub "arn:aws:s3:::${ExportBucketName}"
+
+  CostMeterOutputWriterRole:
+    Type: AWS::IAM::Role
+    Condition: UseCost
+    Properties:
+      RoleName: CostMeterOutputWriter
+      Description: Lets the AWS Insights cost Lambda write results into the dashboard bucket.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub "arn:aws:iam::${ProviderAccountId}:role/${CostLambdaRoleName}"
+            Action: "sts:AssumeRole"
+            Condition:
+              StringEquals:
+                "sts:ExternalId": !Ref ExternalId
+      Policies:
+        - PolicyName: WriteCostData
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ["s3:GetObject", "s3:PutObject"]
+                Resource: !Sub "${DashboardBucket.Arn}/data/cost/*"
+              - Effect: Allow
+                Action: "s3:ListBucket"
+                Resource: !GetAtt DashboardBucket.Arn
+
+  CostMeterReadOnlyRole:
+    Type: AWS::IAM::Role
+    Condition: UseIdleScan
+    Properties:
+      RoleName: CostMeterReadOnly
+      Description: Read-only access for the AWS Insights idle-resource scan.
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/job-function/ViewOnlyAccess
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub "arn:aws:iam::${ProviderAccountId}:role/${CostLambdaRoleName}"
+            Action: "sts:AssumeRole"
+            Condition:
+              StringEquals:
+                "sts:ExternalId": !Ref ExternalId
+
+Outputs:
+  AccountId:
+    Description: Account ID of this account, to send to the provider.
+    Value: !Ref "AWS::AccountId"
+  DashboardBucketName:
+    Description: Upload the dashboard HTML files to the root of this bucket.
+    Value: !Ref DashboardBucket
+  SecurityScanReadOnlyRoleArn:
+    Condition: UseSecurity
+    Value: !GetAtt SecurityScanReadOnlyRole.Arn
+  SecurityScanOutputWriterRoleArn:
+    Condition: UseSecurity
+    Value: !GetAtt SecurityScanOutputWriterRole.Arn
+  CostMeterReaderRoleArn:
+    Condition: UseCost
+    Value: !GetAtt CostMeterReaderRole.Arn
+  CostMeterOutputWriterRoleArn:
+    Condition: UseCost
+    Value: !GetAtt CostMeterOutputWriterRole.Arn
+  CostMeterReadOnlyRoleArn:
+    Condition: UseIdleScan
+    Value: !GetAtt CostMeterReadOnlyRole.Arn
+  ExportBucketName:
+    Condition: MakeExportBucket
+    Description: Choose this bucket and the prefix when creating the Data Export.
+    Value: !Ref ExportBucket

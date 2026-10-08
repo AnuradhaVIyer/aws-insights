@@ -1,0 +1,32 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "EnableAWSDataExportsToWriteToS3AndCheckPolicy",
+      "Effect": "Allow",
+      "Principal": {
+        "Service": [
+          "bcm-data-exports.amazonaws.com",
+          "billingreports.amazonaws.com"
+        ]
+      },
+      "Action": [
+        "s3:PutObject",
+        "s3:GetBucketPolicy"
+      ],
+      "Resource": [
+        "arn:aws:s3:::EXPORT_BUCKET",
+        "arn:aws:s3:::EXPORT_BUCKET/*"
+      ],
+      "Condition": {
+        "StringLike": {
+          "aws:SourceAccount": "PAYER_ACCOUNT_ID",
+          "aws:SourceArn": [
+            "arn:aws:cur:us-east-1:PAYER_ACCOUNT_ID:definition/*",
+            "arn:aws:bcm-data-exports:us-east-1:PAYER_ACCOUNT_ID:export/*"
+          ]
+        }
+      }
+    }
+  ]
+}

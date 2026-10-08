@@ -1,0 +1,25 @@
+{
+  "region_workers": 6,
+  "customers": [
+    {
+      "name": "Example Company",
+      "account": {
+        "id": "111122223333",
+        "name": "prod-account",
+        "role_arn": "arn:aws:iam::111122223333:role/SecurityScanReadOnly",
+        "external_id": "replace-with-customer-external-id"
+      },
+      "regions": [],
+      "output": {
+        "bucket": "yourbrand-security-example",
+        "prefix": "data/security/",
+        "role_arn": "arn:aws:iam::111122223333:role/SecurityScanOutputWriter",
+        "external_id": "replace-with-customer-external-id"
+      },
+      "notify": {
+        "from": "reports@yourbrand.example",
+        "to": ["owner@customer.example"]
+      }
+    }
+  ]
+}

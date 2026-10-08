@@ -1,0 +1,12 @@
+config.json
+function.zip
+out.json
+preview/
+sample-export/
+build/
+dist/
+__pycache__/
+*.pyc
+lambda-trust.json
+lambda-policy.json
+scan-trust.json
