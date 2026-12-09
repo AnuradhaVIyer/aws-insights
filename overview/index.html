@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AWS Insights — overview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F3F5FB; --bg-dot: rgba(124,92,252,0.07);
+    --panel:#FFFFFF; --panel-2:#F8F9FE; --border:#E4E8F2;
+    --text:#14162B; --text-dim:#6B7280; --text-faint:#9CA3AF;
+    --purple:#7C5CFC; --grad: linear-gradient(90deg, #7C3AED, #3B82F6 55%, #22D3EE);
+    --good:#16A34A; --danger:#DC2626; --warn:#D97706;
+    --radius:8px;
+    --shadow: 0 1px 2px rgba(20,22,43,0.04), 0 8px 24px rgba(20,22,43,0.05);
+    --mono:'IBM Plex Mono', monospace; --sans:'Inter', sans-serif;
+  }
+  [data-theme="dark"]{
+    --bg:#0B0D1A; --bg-dot: rgba(124,92,252,0.10);
+    --panel:#12142A; --panel-2:#181B36; --border:#262A4A;
+    --text:#EDEFFB; --text-dim:#9AA0C7; --text-faint:#666C99;
+    --good:#34D399; --danger:#F87171; --warn:#FBBF24;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--bg); color:var(--text); font-family:var(--sans); min-height:100vh;
+    background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px); background-size:22px 22px;
+  }
+  .topbar{background:var(--grad); padding:14px 32px; color:#fff;}
+  .topbar-msg{font-size:13px; font-weight:600; display:flex; align-items:center; gap:8px; max-width:1280px; margin:0 auto;}
+  .topbar-msg span.dim{font-weight:400; opacity:.9;}
+
+  header{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:16px 32px; border-bottom:1px solid var(--border); background:var(--panel);
+    flex-wrap:wrap; gap:14px;
+  }
+  .brand{display:flex; align-items:center; gap:12px;}
+  .logo{
+    width:40px; height:40px; border-radius:11px; background:var(--grad);
+    display:flex; align-items:center; justify-content:center; color:#fff; font-family:var(--mono); font-weight:700; font-size:15px;
+    box-shadow: var(--shadow);
+  }
+  .brand-text h1{font-size:19px; font-weight:800; letter-spacing:-0.02em;}
+
+  .header-controls{display:flex; align-items:center; gap:10px;}
+  .data-status{display:flex; align-items:center; gap:8px; font-family:var(--mono); font-size:11px;}
+  .source-pill{padding:3px 9px; border-radius:12px; font-weight:700; letter-spacing:.04em; font-size:10px; text-transform:uppercase;}
+  .source-pill.demo{background:#FEF3C7; color:#B45309;}
+  .source-pill.cur{background:#DCFCE7; color:#15803D;}
+  .source-pill.error{background:#FEE2E2; color:#B91C1C;}
+  .updated-at{color:var(--text-faint);}
+  .refresh-btn{
+    width:34px; height:34px; border-radius:9px; border:1px solid var(--border); background:var(--panel-2);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:15px; color:var(--text-dim);
+  }
+  .refresh-btn:hover{color:var(--purple); border-color:var(--purple);}
+  .refresh-btn.spinning{animation:spin .6s linear;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .theme-toggle{
+    width:38px; height:38px; border-radius:10px; border:1px solid var(--border); background:var(--panel-2);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:16px; color:var(--text);
+  }
+
+  .wrap{max-width:1280px; margin:0 auto; padding:20px 32px 80px;}
+
+  .hero{
+    display:grid; grid-template-columns:280px 1fr; gap:0;
+    background:var(--panel); border:1px solid var(--border); border-radius:16px;
+    margin-bottom:20px; overflow:hidden; box-shadow:var(--shadow);
+  }
+  .meter-box{display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; border-right:1px solid var(--border);}
+  .meter-svg{width:200px; height:120px;}
+  .meter-readout{text-align:center; margin-top:-6px;}
+  .meter-readout .val{font-family:var(--mono); font-size:30px; font-weight:700; color:var(--purple);}
+  .meter-readout .lbl{font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.06em; margin-top:2px;}
+  .meter-tick{font-family:var(--mono); font-size:10px; fill:var(--text-faint);}
+
+  .stat-strip{display:flex; flex-direction:column;}
+  .stat-group{border-bottom:1px solid var(--border);}
+  .stat-group:last-child{border-bottom:none;}
+  .stat-group-label{font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-faint); padding:10px 22px 0;}
+  .stat-group-row{display:grid; grid-template-columns:repeat(3,1fr);}
+  .stat{padding:14px 22px 20px; border-right:1px solid var(--border); display:flex; flex-direction:column; justify-content:center; gap:8px;}
+  .stat:last-child{border-right:none;}
+  .stat .lbl{font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.08em;}
+  .stat .num{font-family:var(--mono); font-size:22px; font-weight:700;}
+  .stat .delta{font-family:var(--mono); font-size:11px; display:flex; align-items:center; gap:4px; font-weight:500;}
+  .delta.flat{color:var(--text-dim);}
+
+  .section-label{font-family:var(--mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--text-faint); margin:28px 0 12px 2px; font-weight:600;}
+  .service-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(280px,1fr)); gap:14px;}
+  .svc-card{background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:18px 20px; cursor:pointer; transition:.15s; box-shadow:var(--shadow);}
+  .svc-card:hover{border-color:var(--purple); transform:translateY(-1px);}
+  .svc-card.expanded{border-color:var(--purple); background:var(--panel-2);}
+  .svc-top{display:flex; justify-content:space-between; align-items:flex-start; gap:8px;}
+  .svc-icon-row{display:flex; align-items:center; gap:10px;}
+  .svc-badge{width:28px; height:28px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0;}
+  .svc-name{font-size:14px; font-weight:700;}
+  .svc-code{font-family:var(--mono); font-size:10px; color:var(--text-faint); margin-top:1px;}
+  .svc-caret{color:var(--text-faint); font-size:12px; transition:.2s;}
+  .svc-card.expanded .svc-caret{transform:rotate(90deg); color:var(--purple);}
+  .svc-cost{font-family:var(--mono); font-size:22px; font-weight:700; margin-top:12px; color:var(--text);}
+  .svc-bar-track{height:5px; background:var(--border); border-radius:3px; margin-top:12px; overflow:hidden;}
+  .svc-bar-fill{height:100%; background:var(--grad); border-radius:3px;}
+  .svc-meta{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; font-family:var(--mono); font-size:11px; color:var(--text-dim);}
+
+  .drilldown{max-height:0; overflow:hidden; transition:max-height .25s ease;}
+  .svc-card.expanded .drilldown{max-height:1400px; margin-top:16px; padding-top:14px; border-top:1px solid var(--border);}
+
+  .load-state, .error-state{grid-column:1/-1; text-align:center; padding:40px; color:var(--text-dim); font-family:var(--mono); font-size:13px;}
+  .error-state{color:var(--danger);}
+
+  footer{
+    margin-top:44px; padding-top:24px; border-top:1px solid var(--border);
+    display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+  }
+  .footer-brand{font-size:13px; color:var(--text-dim);}
+  .footer-brand b{color:var(--text); font-weight:700;}
+  .footer-links{display:flex; gap:16px; font-family:var(--mono); font-size:12px;}
+  .footer-links a{color:var(--purple); text-decoration:none;}
+  .footer-links a:hover{text-decoration:underline;}
+
+  @media (max-width:720px){
+    .hero{grid-template-columns:1fr;}
+    .meter-box{border-right:none; border-bottom:1px solid var(--border);}
+    .stat-group-row{grid-template-columns:repeat(2,1fr) !important;}
+    .stat{border-right:1px solid var(--border);}
+    .stat:nth-child(2n){border-right:none;}
+  }
+
+  .stat-group-row.c4{grid-template-columns:repeat(4,1fr);}
+  .sev{font-family:var(--mono); font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap;}
+  .sev.critical{color:var(--danger); background:color-mix(in srgb, var(--danger) 12%, transparent);}
+  .sev.high{color:var(--warn); background:color-mix(in srgb, var(--warn) 14%, transparent);}
+  .sev.medium{color:var(--purple); background:color-mix(in srgb, var(--purple) 12%, transparent);}
+  .sev.low{color:var(--text-dim); background:var(--panel-2); border:1px solid var(--border);}
+  .sev.fixed{color:var(--good); background:color-mix(in srgb, var(--good) 12%, transparent);}
+  .fw-row{display:flex; gap:8px; align-items:center; padding:7px 0; border-top:1px solid var(--border); font-size:12px; color:var(--text-dim);}
+  .fw-row .nm{flex:1;} .fw-row .vl{font-family:var(--mono); color:var(--text);}
+  .fw-row .nt{display:block; font-size:11px; color:var(--text-faint);}
+  .dd-title{font-family:var(--mono); font-size:10px; color:var(--text-faint); text-transform:uppercase; letter-spacing:.06em; margin:12px 0 6px; font-weight:600;}
+  .open-link{display:inline-block; margin-top:12px; font-family:var(--mono); font-size:12px; font-weight:600; color:var(--purple); text-decoration:none;}
+  .open-link:hover{text-decoration:underline;}
+  .pillar-dim{opacity:.78; cursor:default;}
+  .pillar-dim:hover{transform:none; box-shadow:var(--shadow); border-color:var(--border);}
+  .pillar-desc{font-size:13px; color:var(--text-dim); line-height:1.55; margin:12px 0 0;}
+  .disclaimer{font-family:var(--mono); font-size:11px; color:var(--text-faint); line-height:1.6; margin:18px 2px 0;}
+  @media (max-width:720px){ .stat-group-row.c4{grid-template-columns:repeat(2,1fr);} }
+</style>
+</head>
+<body data-theme="light">
+
+<div class="topbar">
+  <div class="topbar-msg">⚡ <span id="bannerLead">Overview</span><span class="dim" id="bannerText">— loading pillar summaries…</span></div>
+</div>
+
+<header>
+  <div class="brand">
+    <div class="logo">&gt;_</div>
+    <div class="brand-text"><h1>AWS Insights</h1></div>
+  </div>
+  <div class="header-controls">
+    <div class="data-status">
+      <span class="source-pill" id="sourcePill">—</span>
+      <span class="updated-at" id="updatedAt"></span>
+    </div>
+    <button class="refresh-btn" id="refreshBtn" title="Reload data">⟳</button>
+    <button class="theme-toggle" id="themeToggle" title="Toggle theme">🌙</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="hero">
+    <div class="meter-box">
+      <svg class="meter-svg" viewBox="0 0 200 120" id="meterSvg"></svg>
+      <div class="meter-readout">
+        <div class="val" id="meterVal">—</div>
+        <div class="lbl" id="meterLbl">overall score</div>
+      </div>
+    </div>
+    <div class="stat-strip" id="statStrip"></div>
+  </div>
+
+  <div class="section-label">Well-Architected pillars — click an enabled pillar for details</div>
+  <div class="service-grid" id="pillarGrid"><div class="load-state">Loading pillar summaries…</div></div>
+
+  <p class="disclaimer">The overall score is the simple average of the enabled pillars. It is not an official AWS Well-Architected Review. Pillar names follow the AWS Well-Architected Framework. AWS Insights is an independent tool and is not provided or endorsed by AWS.</p>
+
+  <footer>
+    <div class="footer-brand">Built by <b>Anuradha Iyer</b> — Cloud / DevOps / AI Engineering</div>
+    <div class="footer-links">
+      <a href="https://linkedin.com/in/iyeranuradha" target="_blank" rel="noopener">LinkedIn</a>
+      <a href="https://github.com/AnuradhaVIyer" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDate = d => d ? new Date(d+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}) : '';
+const css = name => getComputedStyle(document.body).getPropertyValue(name).trim();
+
+const themeToggle = $('themeToggle');
+themeToggle.addEventListener('click', ()=>{
+  const next = document.body.getAttribute('data-theme')==='light' ? 'dark' : 'light';
+  document.body.setAttribute('data-theme', next);
+  themeToggle.textContent = next==='light' ? '🌙' : '☀️';
+  if(typeof rerender==='function') rerender();
+});
+
+document.addEventListener('click', e=>{
+  const card = e.target.closest('[data-expand]');
+  if(card && !e.target.closest('a')) card.classList.toggle('expanded');
+});
+
+const DATA_DIR = './data';
+const ENABLED_PILLARS = new Set(['cost', 'security']);
+const PILLARS = [
+  {id:'cost', folder:'cost', title:'Cost Optimization', sub:'Cost dashboard', icon:'💰', bg:'#EDE9FE', fg:'#7C3AED', built:true, link:'cost-dashboard.html',
+   desc:'Spend by service, region, and tag. Forecast, budget meter, year-over-year comparison, and idle resources.'},
+  {id:'security', folder:'security', title:'Security', sub:'Security and compliance', icon:'🛡️', bg:'#DBEAFE', fg:'#2563EB', built:true, link:'security-dashboard.html',
+   desc:'Thirty-one configuration checks with severity scoring and HIPAA-aligned, CIS, and SOC 2 views.'},
+  {id:'reliability', folder:'reliability', title:'Reliability', sub:'Backups and resilience', icon:'♻️', bg:'#DCFCE7', fg:'#16A34A', built:false,
+   desc:'Backups switched on, databases without Multi-AZ, missing recent snapshots, and single points of failure.'},
+  {id:'operations', folder:'operations', title:'Operational Excellence', sub:'Operations and governance', icon:'⚙️', bg:'#FEF3C7', fg:'#D97706', built:false,
+   desc:'Tagging coverage, expiring certificates, outdated runtimes, service quotas near their limit, and alarm coverage.'},
+  {id:'performance', folder:'performance', title:'Performance Efficiency', sub:'Right-sizing', icon:'⚡', bg:'#FCE7F3', fg:'#DB2777', built:false,
+   desc:'Oversized or old-generation instances, missing auto scaling, and storage classes that do not match usage.'},
+  {id:'sustainability', folder:'sustainability', title:'Sustainability', sub:'Efficient use of resources', icon:'🌱', bg:'#CFFAFE', fg:'#0891B2', built:false,
+   desc:'Graviton adoption, idle and unattached resources, and workloads that could run in lower-impact regions.'}
+];
+let SUMMARIES = {}, networkFailures = 0;
+
+const status = s => s==null ? ['No score','low'] : s>=80 ? ['Good','fixed'] : s>=60 ? ['Fair','high'] : ['Needs attention','critical'];
+
+async function loadSummary(p){
+  try{
+    const r = await fetch(DATA_DIR+'/'+p.folder+'/summary.json', {cache:'no-cache'});
+    return r.ok ? await r.json() : null;
+  }catch(e){ networkFailures++; return null; }
+}
+
+function drawMeter(score){
+  const pct = score==null ? 0 : Math.max(0, Math.min(score/100, 1));
+  const svg = $('meterSvg');
+  const cx=100, cy=105, r=85;
+  const arcPoint=(a)=>[cx+r*Math.cos(a), cy-r*Math.sin(a)];
+  const angle = Math.PI - pct*Math.PI;
+  const [sx,sy]=arcPoint(Math.PI), [ex,ey]=arcPoint(0), [px,py]=arcPoint(angle);
+  const trackColor = css('--border'), textColor = css('--text');
+  const bg = `<path d="M${sx},${sy} A${r},${r} 0 0 1 ${ex},${ey}" stroke="${trackColor}" stroke-width="14" fill="none" stroke-linecap="round"/>`;
+  const fg = pct>0 ? `<defs><linearGradient id="gaugeGrad" gradientUnits="userSpaceOnUse" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}">
+      <stop offset="0%" stop-color="#7C3AED"/><stop offset="55%" stop-color="#3B82F6"/><stop offset="100%" stop-color="#22D3EE"/>
+    </linearGradient></defs><path d="M${sx},${sy} A${r},${r} 0 0 1 ${px},${py}" stroke="url(#gaugeGrad)" stroke-width="14" fill="none" stroke-linecap="round"/>` : '';
+  let ticks='';
+  for(let i=0;i<=10;i++){
+    const a = Math.PI - (i/10)*Math.PI;
+    ticks+=`<line x1="${cx+(r+11)*Math.cos(a)}" y1="${cy-(r+11)*Math.sin(a)}" x2="${cx+(r+17)*Math.cos(a)}" y2="${cy-(r+17)*Math.sin(a)}" stroke="${trackColor}" stroke-width="2"/>`;
+  }
+  const [nx,ny]=[cx+(r-8)*Math.cos(angle), cy-(r-8)*Math.sin(angle)];
+  svg.innerHTML = bg+fg+ticks+
+    `<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="${textColor}" stroke-width="2"/>`+
+    `<circle cx="${cx}" cy="${cy}" r="4" fill="${textColor}"/>`+
+    `<text x="${cx-r-5}" y="${cy+14}" class="meter-tick">0</text>`+
+    `<text x="${cx+r-14}" y="${cy+14}" class="meter-tick">100</text>`;
+}
+
+function statCard(lbl, num, delta, color){
+  return `<div class="stat"><div class="lbl">${lbl}</div><div class="num"${color?` style="color:${color}"`:''}>${num}</div><div class="delta flat">· ${esc(delta)}</div></div>`;
+}
+
+function enabledPillars(){ return PILLARS.filter(p=>ENABLED_PILLARS.has(p.id) && SUMMARIES[p.id]); }
+
+function renderHero(){
+  const en = enabledPillars();
+  const scored = en.filter(p=>SUMMARIES[p.id].score!=null);
+  const overall = scored.length ? Math.round(scored.reduce((s,p)=>s+SUMMARIES[p.id].score,0)/scored.length) : null;
+  drawMeter(overall);
+  $('meterVal').textContent = overall==null ? 'n/a' : overall+'%';
+  $('meterLbl').textContent = `overall score · based on ${en.length} of ${PILLARS.length} pillars`;
+  const attention = scored.filter(p=>SUMMARIES[p.id].score<60).length;
+  const sorted = [...scored].sort((a,b)=>SUMMARIES[a.id].score-SUMMARIES[b.id].score);
+  const weakest = sorted[0], strongest = sorted[sorted.length-1];
+  $('statStrip').innerHTML = `
+    <div class="stat-group">
+      <div class="stat-group-label">Pillars</div>
+      <div class="stat-group-row c4">
+        ${statCard('Enabled', `${en.length} of ${PILLARS.length}`, en.length<PILLARS.length ? `${PILLARS.length-en.length} not enabled yet` : 'all enabled')}
+        ${statCard('Needs attention', attention, attention ? 'score below 60' : 'none below 60', attention?'var(--danger)':'')}
+        ${statCard('Weakest', weakest ? SUMMARIES[weakest.id].score+'%' : 'n/a', weakest ? weakest.title : 'no scores yet')}
+        ${statCard('Strongest', strongest ? SUMMARIES[strongest.id].score+'%' : 'n/a', strongest ? strongest.title : 'no scores yet')}
+      </div>
+    </div>`;
+}
+
+function renderBanner(){
+  const en = enabledPillars();
+  const demo = en.some(p=>SUMMARIES[p.id].source==='demo');
+  const dates = en.map(p=>SUMMARIES[p.id].as_of).filter(Boolean).sort();
+  const latest = dates.pop();
+  const stale = !demo && en.filter(p=>SUMMARIES[p.id].as_of && (Date.now()-new Date(SUMMARIES[p.id].as_of+'T00:00:00Z'))/86400000 > 14);
+  if(demo){
+    $('bannerLead').textContent = 'Demo';
+    $('bannerText').textContent = '— every figure on these pages is sample data; no real account information is shown';
+  }else if(en.length){
+    $('bannerLead').textContent = 'Overview';
+    $('bannerText').textContent = `— data as of ${fmtDate(latest)}` + (stale.length ? `; ${stale.map(p=>p.title).join(', ')} data is more than 14 days old` : '');
+  }else{
+    $('bannerLead').textContent = 'No data yet';
+    $('bannerText').textContent = '— no pillar has produced a summary';
+  }
+  $('sourcePill').textContent = demo ? 'demo data' : (en.length ? 'live' : '—');
+  $('sourcePill').className = 'source-pill ' + (demo ? 'demo' : (en.length ? 'cur' : ''));
+  $('updatedAt').textContent = latest ? 'as of '+fmtDate(latest) : '';
+}
+
+function renderGrid(){
+  $('pillarGrid').innerHTML = PILLARS.map(p=>{
+    const s = ENABLED_PILLARS.has(p.id) ? SUMMARIES[p.id] : null;
+    const badge = `<div class="svc-badge" style="background:${p.bg};color:${p.fg};">${p.icon}</div>`;
+    if(!s){
+      const label = p.built ? 'Not enabled' : 'Planned';
+      return `<div class="svc-card pillar-dim"><div class="svc-top"><div class="svc-icon-row">${badge}
+        <div><div class="svc-name">${esc(p.title)}</div><div class="svc-code">${esc(p.sub)}</div></div></div>
+        <span class="sev low">${label}</span></div><p class="pillar-desc">${esc(p.desc)}</p></div>`;
+    }
+    const [label, cls] = status(s.score);
+    const metrics = (s.metrics||[]).map(m=>`<div class="fw-row"><span class="nm">${esc(m.label)}</span><span class="vl">${esc(m.value)}</span></div>`).join('');
+    const breakdown = (s.breakdown||[]).map(b=>`<div class="fw-row"><span class="nm">${esc(b.label)}${b.note?`<span class="nt">${esc(b.note)}</span>`:''}</span><span class="vl">${esc(b.value)}</span></div>`).join('');
+    const sc = s.score==null ? 0 : s.score;
+    return `<div class="svc-card" data-expand="1">
+      <div class="svc-top"><div class="svc-icon-row">${badge}
+        <div><div class="svc-name">${esc(p.title)}</div><div class="svc-code">as of ${fmtDate(s.as_of)}</div></div></div>
+        <span class="sev ${cls}">${label}</span></div>
+      <div class="svc-cost">${s.score==null?'n/a':s.score+'%'}</div>
+      <div class="svc-bar-track"><div class="svc-bar-fill" style="width:${sc}%"></div></div>
+      <div class="svc-meta"><span>${esc(s.headline||'')}</span><span class="svc-caret">▶</span></div>
+      <div class="drilldown">
+        <div class="dd-title">Key numbers</div>${metrics}
+        ${breakdown?`<div class="dd-title">How the score is made up</div>${breakdown}`:''}
+        <a class="open-link" href="${esc(s.link||p.link||(p.id+'-dashboard.html'))}">Open dashboard →</a>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showAll(){ renderBanner(); renderHero(); renderGrid(); }
+function rerender(){ showAll(); }
+
+async function load(){
+  networkFailures = 0;
+  const active = PILLARS.filter(p=>p.built && ENABLED_PILLARS.has(p.id));
+  const results = await Promise.all(active.map(loadSummary));
+  SUMMARIES = {};
+  active.forEach((p,i)=>{ if(results[i]) SUMMARIES[p.id] = results[i]; });
+  if(active.length && networkFailures===active.length && !Object.keys(SUMMARIES).length){
+    $('sourcePill').textContent = 'error'; $('sourcePill').className = 'source-pill error';
+    $('bannerLead').textContent = 'Data unavailable'; $('bannerText').textContent = '— summaries could not be loaded';
+    $('pillarGrid').innerHTML = '<div class="error-state">Could not load the pillar summaries. Serve this page from a web server or an S3 bucket (not directly from disk) with the data folder beside it.</div>';
+    return;
+  }
+  showAll();
+}
+$('refreshBtn').addEventListener('click', async ()=>{ const b=$('refreshBtn'); b.classList.add('spinning'); await load(); setTimeout(()=>b.classList.remove('spinning'),400); });
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{
+  "period_workers": 2,
+  "organizations": [
+    {
+      "name": "Example Company",
+      "budget_monthly": 12000,
+      "tag_keys": ["env", "cost-center"],
+      "refresh_months": 2,
+      "max_months": 13,
+      "include_today": false,
+      "exclude_charge_categories": [],
+      "export": {
+        "bucket": "your-cost-exports-bucket",
+        "prefix": "cost-exports",
+        "name": "focus-daily"
+      },
+      "output": {
+        "bucket": "yourbrand-costmeter-example",
+        "prefix": "data/cost/"
+      },
+      "idle_scan": {
+        "regions": [],
+        "accounts": [
+          {
+            "name": "prod-core"
+          }
+        ]
+      },
+      "notify": {
+        "from": "reports@yourbrand.example",
+        "to": ["owner@example.org"]
+      }
+    }
+  ]
+}

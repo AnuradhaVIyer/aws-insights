@@ -1,0 +1,146 @@
+{
+ "source": "live",
+ "generated_at": "2026-09-24T02:00:00+00:00",
+ "available": true,
+ "currency": "USD",
+ "balance": 2400.0,
+ "initial": 5000.0,
+ "expires_on": "2027-03-31",
+ "daily_use": 35.0,
+ "days_left": 68,
+ "runs_out_on": "2026-12-01",
+ "credits": [
+  {
+   "type": "Promotional",
+   "description": "Sample nonprofit credits",
+   "remaining": 2400.0,
+   "ends_on": "2027-03-31"
+  }
+ ],
+ "snapshots": [
+  {
+   "date": "2026-08-25",
+   "balance": 3450
+  },
+  {
+   "date": "2026-08-26",
+   "balance": 3415
+  },
+  {
+   "date": "2026-08-27",
+   "balance": 3380
+  },
+  {
+   "date": "2026-08-28",
+   "balance": 3345
+  },
+  {
+   "date": "2026-08-29",
+   "balance": 3310
+  },
+  {
+   "date": "2026-08-30",
+   "balance": 3275
+  },
+  {
+   "date": "2026-08-31",
+   "balance": 3240
+  },
+  {
+   "date": "2026-09-01",
+   "balance": 3205
+  },
+  {
+   "date": "2026-09-02",
+   "balance": 3170
+  },
+  {
+   "date": "2026-09-03",
+   "balance": 3135
+  },
+  {
+   "date": "2026-09-04",
+   "balance": 3100
+  },
+  {
+   "date": "2026-09-05",
+   "balance": 3065
+  },
+  {
+   "date": "2026-09-06",
+   "balance": 3030
+  },
+  {
+   "date": "2026-09-07",
+   "balance": 2995
+  },
+  {
+   "date": "2026-09-08",
+   "balance": 2960
+  },
+  {
+   "date": "2026-09-09",
+   "balance": 2925
+  },
+  {
+   "date": "2026-09-10",
+   "balance": 2890
+  },
+  {
+   "date": "2026-09-11",
+   "balance": 2855
+  },
+  {
+   "date": "2026-09-12",
+   "balance": 2820
+  },
+  {
+   "date": "2026-09-13",
+   "balance": 2785
+  },
+  {
+   "date": "2026-09-14",
+   "balance": 2750
+  },
+  {
+   "date": "2026-09-15",
+   "balance": 2715
+  },
+  {
+   "date": "2026-09-16",
+   "balance": 2680
+  },
+  {
+   "date": "2026-09-17",
+   "balance": 2645
+  },
+  {
+   "date": "2026-09-18",
+   "balance": 2610
+  },
+  {
+   "date": "2026-09-19",
+   "balance": 2575
+  },
+  {
+   "date": "2026-09-20",
+   "balance": 2540
+  },
+  {
+   "date": "2026-09-21",
+   "balance": 2505
+  },
+  {
+   "date": "2026-09-22",
+   "balance": 2470
+  },
+  {
+   "date": "2026-09-23",
+   "balance": 2435
+  },
+  {
+   "date": "2026-09-24",
+   "balance": 2400.0
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DataExportsAccess",
+      "Effect": "Allow",
+      "Action": [
+        "bcm-data-exports:Get*",
+        "bcm-data-exports:List*",
+        "bcm-data-exports:CreateExport",
+        "bcm-data-exports:UpdateExport",
+        "bcm-data-exports:TagResource"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CostExplorerRead",
+      "Effect": "Allow",
+      "Action": [
+        "ce:Get*",
+        "ce:List*",
+        "ce:Describe*"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

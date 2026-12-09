@@ -1,0 +1,1313 @@
+{
+ "schema": "1.0",
+ "scoring_version": 2,
+ "generated_at": "2026-10-04T02:00:00+00:00",
+ "scan_date": "2026-10-04",
+ "organization": "Sample Company",
+ "summary": {
+  "score": 66,
+  "open": 13,
+  "critical": 1,
+  "high": 3,
+  "medium": 6,
+  "low": 3,
+  "fixed_recent": 6,
+  "checks_not_run": 0,
+  "not_applicable": 0
+ },
+ "frameworks": [
+  {
+   "key": "HIPAA",
+   "name": "HIPAA-aligned technical checks",
+   "score": 75,
+   "checks_total": 25,
+   "checks_clean": 17,
+   "failing": [
+    {
+     "check_id": 6,
+     "accounts": 1
+    },
+    {
+     "check_id": 26,
+     "accounts": 1
+    },
+    {
+     "check_id": 15,
+     "accounts": 1
+    },
+    {
+     "check_id": 17,
+     "accounts": 1
+    },
+    {
+     "check_id": 24,
+     "accounts": 1
+    },
+    {
+     "check_id": 28,
+     "accounts": 1
+    },
+    {
+     "check_id": 31,
+     "accounts": 1
+    },
+    {
+     "check_id": 19,
+     "accounts": 1
+    }
+   ]
+  },
+  {
+   "key": "CIS",
+   "name": "CIS AWS Foundations",
+   "score": 69,
+   "checks_total": 18,
+   "checks_clean": 12,
+   "failing": [
+    {
+     "check_id": 6,
+     "accounts": 1
+    },
+    {
+     "check_id": 8,
+     "accounts": 1
+    },
+    {
+     "check_id": 22,
+     "accounts": 1
+    },
+    {
+     "check_id": 3,
+     "accounts": 1
+    },
+    {
+     "check_id": 15,
+     "accounts": 1
+    },
+    {
+     "check_id": 12,
+     "accounts": 1
+    }
+   ]
+  },
+  {
+   "key": "SOC2",
+   "name": "SOC 2",
+   "score": 65,
+   "checks_total": 25,
+   "checks_clean": 14,
+   "failing": [
+    {
+     "check_id": 6,
+     "accounts": 1
+    },
+    {
+     "check_id": 8,
+     "accounts": 1
+    },
+    {
+     "check_id": 22,
+     "accounts": 1
+    },
+    {
+     "check_id": 26,
+     "accounts": 1
+    },
+    {
+     "check_id": 3,
+     "accounts": 1
+    },
+    {
+     "check_id": 17,
+     "accounts": 1
+    },
+    {
+     "check_id": 24,
+     "accounts": 1
+    },
+    {
+     "check_id": 28,
+     "accounts": 1
+    },
+    {
+     "check_id": 31,
+     "accounts": 1
+    },
+    {
+     "check_id": 19,
+     "accounts": 1
+    },
+    {
+     "check_id": 20,
+     "accounts": 1
+    }
+   ]
+  }
+ ],
+ "accounts": [
+  {
+   "id": "123456780001",
+   "name": "acme-prod",
+   "score": 66,
+   "open": 13,
+   "critical": 1,
+   "high": 3,
+   "medium": 6,
+   "low": 3
+  }
+ ],
+ "catalog": [
+  {
+   "id": 1,
+   "name": "Root account MFA is off",
+   "severity": "critical",
+   "service": "IAM",
+   "frameworks": [
+    "HIPAA",
+    "CIS",
+    "SOC2"
+   ],
+   "why": "The root user has full control of the account. Without MFA, a stolen password gives an attacker everything.",
+   "fix": [
+    "Sign in as the root user",
+    "Open Security credentials",
+    "Add an authenticator or hardware MFA device",
+    "Store root credentials offline"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "No AWS charge to turn on MFA.",
+    "url": "https://aws.amazon.com/iam/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 2,
+   "name": "IAM users without MFA",
+   "severity": "high",
+   "service": "IAM",
+   "frameworks": [
+    "HIPAA",
+    "CIS",
+    "SOC2"
+   ],
+   "why": "Console users without a second factor are exposed to password theft.",
+   "fix": [
+    "Find users in the IAM credential report",
+    "Enforce MFA through a policy or move to SSO",
+    "Remove console access that is not needed"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "No AWS charge to enforce MFA.",
+    "url": "https://aws.amazon.com/iam/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 3,
+   "name": "Access keys older than 90 days",
+   "severity": "medium",
+   "service": "IAM",
+   "frameworks": [
+    "CIS",
+    "SOC2"
+   ],
+   "why": "Old keys are more likely to have leaked and are rarely rotated.",
+   "fix": [
+    "Create a new key",
+    "Update the application to use it",
+    "Disable the old key, then delete it after a check period"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "No AWS charge to rotate keys.",
+    "url": "https://aws.amazon.com/iam/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 4,
+   "name": "Unused IAM users and roles",
+   "severity": "medium",
+   "service": "IAM",
+   "frameworks": [
+    "HIPAA",
+    "SOC2"
+   ],
+   "why": "Dormant identities widen the attack surface and are rarely watched.",
+   "fix": [
+    "Review last-used dates",
+    "Disable identities unused for 90 days",
+    "Delete them after confirmation"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "No AWS charge to remove unused identities.",
+    "url": "https://aws.amazon.com/iam/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 5,
+   "name": "Weak password policy",
+   "severity": "medium",
+   "service": "IAM",
+   "frameworks": [
+    "HIPAA",
+    "CIS"
+   ],
+   "why": "Short or non-expiring passwords are easier to guess or reuse.",
+   "fix": [
+    "Set a minimum length of 14",
+    "Require mixed characters and symbols",
+    "Prevent reuse of the last 5 passwords"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "No AWS charge to set a password policy.",
+    "url": "https://aws.amazon.com/iam/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 6,
+   "name": "Public S3 buckets",
+   "severity": "critical",
+   "service": "S3",
+   "frameworks": [
+    "HIPAA",
+    "CIS",
+    "SOC2"
+   ],
+   "why": "Public buckets are a leading cause of data exposure.",
+   "fix": [
+    "Turn on Block Public Access at account level",
+    "Review bucket policies and ACLs",
+    "Serve intended public content through CloudFront"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "Block Public Access has no charge.",
+    "url": "https://aws.amazon.com/s3/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 7,
+   "name": "S3 buckets without encryption",
+   "severity": "high",
+   "service": "S3",
+   "frameworks": [
+    "HIPAA",
+    "SOC2"
+   ],
+   "why": "Unencrypted objects miss encryption-at-rest expectations.",
+   "fix": [
+    "Enable default encryption with SSE-KMS",
+    "Re-encrypt existing objects where needed"
+   ],
+   "cost": {
+    "label": "$",
+    "level": 1,
+    "note": "SSE-S3 is free. SSE-KMS adds key and request charges.",
+    "url": "https://aws.amazon.com/s3/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 8,
+   "name": "Security groups open to the internet on SSH or RDP",
+   "severity": "high",
+   "service": "EC2",
+   "frameworks": [
+    "CIS",
+    "SOC2"
+   ],
+   "why": "Remote admin ports open to 0.0.0.0/0 invite brute-force attacks.",
+   "fix": [
+    "Restrict the source to known IP ranges",
+    "Use Session Manager instead of open ports",
+    "Remove the 0.0.0.0/0 rule"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "Changing security group rules has no charge.",
+    "url": "https://aws.amazon.com/ec2/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 9,
+   "name": "Unencrypted EBS volumes and databases",
+   "severity": "high",
+   "service": "EBS/RDS",
+   "frameworks": [
+    "HIPAA",
+    "CIS"
+   ],
+   "why": "Data at rest is readable if a disk or snapshot is exposed.",
+   "fix": [
+    "Turn on EBS encryption by default",
+    "Copy unencrypted volumes to encrypted ones",
+    "Restore databases from encrypted snapshots"
+   ],
+   "cost": {
+    "label": "$",
+    "level": 1,
+    "note": "Encryption is free. A KMS key, if used, has a small monthly charge.",
+    "url": "https://aws.amazon.com/ebs/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 10,
+   "name": "CloudTrail is not enabled in all regions",
+   "severity": "critical",
+   "service": "CloudTrail",
+   "frameworks": [
+    "HIPAA",
+    "CIS",
+    "SOC2"
+   ],
+   "why": "Without full audit logs, activity cannot be traced after an incident.",
+   "fix": [
+    "Create an organisation or multi-region trail",
+    "Send logs to a protected S3 bucket"
+   ],
+   "cost": {
+    "label": "$",
+    "level": 1,
+    "note": "The first copy of management events is free. Extra trails, data events and log storage are charged.",
+    "url": "https://aws.amazon.com/cloudtrail/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 11,
+   "name": "Publicly accessible databases",
+   "severity": "critical",
+   "service": "RDS",
+   "frameworks": [
+    "HIPAA",
+    "SOC2"
+   ],
+   "why": "A database reachable from the internet is open to direct attack.",
+   "fix": [
+    "Set the database to not publicly accessible",
+    "Move it into private subnets",
+    "Allow access only from application security groups"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "Changing the setting has no charge.",
+    "url": "https://aws.amazon.com/rds/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 12,
+   "name": "Default VPC still in use",
+   "severity": "low",
+   "service": "VPC",
+   "frameworks": [
+    "CIS"
+   ],
+   "why": "The default VPC has permissive defaults and is easy to misuse.",
+   "fix": [
+    "Create purpose-built VPCs",
+    "Migrate workloads",
+    "Delete the default VPC once it is empty"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "VPCs have no charge.",
+    "url": "https://aws.amazon.com/vpc/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 13,
+   "name": "CloudTrail log file validation is off",
+   "severity": "medium",
+   "service": "CloudTrail",
+   "frameworks": [
+    "HIPAA",
+    "CIS"
+   ],
+   "why": "Without validation, tampering with logs is hard to detect.",
+   "fix": [
+    "Enable log file validation on each trail"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "Log file validation has no charge.",
+    "url": "https://aws.amazon.com/cloudtrail/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 14,
+   "name": "KMS key rotation is disabled",
+   "severity": "medium",
+   "service": "KMS",
+   "frameworks": [
+    "HIPAA",
+    "CIS"
+   ],
+   "why": "Keys that never rotate increase the impact of a key compromise.",
+   "fix": [
+    "Enable automatic rotation on customer managed keys"
+   ],
+   "cost": {
+    "label": "$",
+    "level": 1,
+    "note": "Customer managed keys have a small monthly charge.",
+    "url": "https://aws.amazon.com/kms/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 15,
+   "name": "VPC flow logs are disabled",
+   "severity": "medium",
+   "service": "VPC",
+   "frameworks": [
+    "HIPAA",
+    "CIS"
+   ],
+   "why": "Without network logs, suspicious traffic is hard to investigate.",
+   "fix": [
+    "Enable flow logs to CloudWatch or S3",
+    "Set a retention period"
+   ],
+   "cost": {
+    "label": "$$",
+    "level": 2,
+    "note": "Flow logs are charged for log delivery and storage, so busy networks cost more.",
+    "url": "https://aws.amazon.com/vpc/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 16,
+   "name": "AWS Config is not enabled",
+   "severity": "medium",
+   "service": "Config",
+   "frameworks": [
+    "HIPAA",
+    "CIS",
+    "SOC2"
+   ],
+   "why": "Without configuration history, changes and drift go unnoticed.",
+   "fix": [
+    "Turn on AWS Config in each region in use",
+    "Record all supported resource types"
+   ],
+   "cost": {
+    "label": "$$",
+    "level": 2,
+    "note": "AWS Config is charged per item recorded and per rule evaluation.",
+    "url": "https://aws.amazon.com/config/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 17,
+   "name": "S3 buckets accept non-HTTPS requests",
+   "severity": "medium",
+   "service": "S3",
+   "frameworks": [
+    "HIPAA",
+    "SOC2"
+   ],
+   "why": "Data in transit can be intercepted over plain HTTP.",
+   "fix": [
+    "Add a bucket policy that denies requests when aws:SecureTransport is false"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "A bucket policy has no charge.",
+    "url": "https://aws.amazon.com/s3/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 18,
+   "name": "IAM policies with wildcard admin access",
+   "severity": "high",
+   "service": "IAM",
+   "frameworks": [
+    "HIPAA",
+    "CIS",
+    "SOC2"
+   ],
+   "why": "Full-access policies break least privilege and magnify any compromise.",
+   "fix": [
+    "Find policies that allow all actions on all resources",
+    "Replace them with scoped permissions",
+    "Use IAM Access Analyzer to guide tightening"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "Editing IAM policies has no charge.",
+    "url": "https://aws.amazon.com/iam/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 19,
+   "name": "Log retention is too short",
+   "severity": "low",
+   "service": "CloudWatch",
+   "frameworks": [
+    "HIPAA",
+    "SOC2"
+   ],
+   "why": "Log groups kept for less than the required minimum (90 days, or 365 days when HIPAA is in scope) leave gaps for investigations and audits.",
+   "fix": [
+    "Set log group retention to at least 90 days, or 365 days when HIPAA is in scope",
+    "Archive older logs to S3"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "Setting retention has no charge. Archiving to S3 adds storage cost.",
+    "url": "https://aws.amazon.com/cloudwatch/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 20,
+   "name": "No budget alerts are set",
+   "severity": "low",
+   "service": "Budgets",
+   "frameworks": [
+    "SOC2"
+   ],
+   "why": "Missing alerts let spending anomalies run unnoticed.",
+   "fix": [
+    "Create a monthly budget",
+    "Add alerts at 80 and 100 percent"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "The first budgets are free. Extra budgets have a small daily charge.",
+    "url": "https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 21,
+   "name": "Root account has access keys",
+   "severity": "critical",
+   "service": "IAM",
+   "frameworks": [
+    "HIPAA",
+    "CIS",
+    "SOC2"
+   ],
+   "why": "Access keys for the root user give unrestricted, long-lived access to the whole account.",
+   "fix": [
+    "Sign in as the root user",
+    "Delete every root access key",
+    "Use IAM roles or SSO for programmatic access"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "Deleting keys has no charge.",
+    "url": "https://aws.amazon.com/iam/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 22,
+   "name": "EC2 instances do not require IMDSv2",
+   "severity": "high",
+   "service": "EC2",
+   "frameworks": [
+    "CIS",
+    "SOC2"
+   ],
+   "why": "Instances that still allow IMDSv1 can have their role credentials stolen through server-side request forgery.",
+   "fix": [
+    "Set the instance metadata option HttpTokens to required",
+    "Set the account default to require IMDSv2",
+    "Check that applications use IMDSv2 first"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "Requiring IMDSv2 has no charge.",
+    "url": "https://aws.amazon.com/ec2/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 23,
+   "name": "EC2 instances without an IAM role",
+   "severity": "low",
+   "service": "EC2",
+   "frameworks": [
+    "CIS",
+    "SOC2"
+   ],
+   "why": "Instances without a role tend to use stored access keys, which are harder to protect and rotate.",
+   "fix": [
+    "Create a role with only the permissions the workload needs",
+    "Attach it as the instance profile",
+    "Remove any access keys stored on the instance"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "Instance roles have no charge.",
+    "url": "https://aws.amazon.com/iam/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 24,
+   "name": "DynamoDB tables without point-in-time recovery",
+   "severity": "medium",
+   "service": "DynamoDB",
+   "frameworks": [
+    "HIPAA",
+    "SOC2"
+   ],
+   "why": "Without point-in-time recovery, an accidental delete or bad write cannot be rolled back.",
+   "fix": [
+    "Turn on point-in-time recovery for each table",
+    "Set a backup plan for tables that need longer retention"
+   ],
+   "cost": {
+    "label": "$",
+    "level": 1,
+    "note": "Point-in-time recovery is charged per GB of table size per month.",
+    "url": "https://aws.amazon.com/dynamodb/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 25,
+   "name": "Lambda functions with wildcard permissions",
+   "severity": "high",
+   "service": "Lambda",
+   "frameworks": [
+    "HIPAA",
+    "SOC2"
+   ],
+   "why": "A function role that can do everything turns any code flaw into full account access.",
+   "fix": [
+    "Find the function's execution role",
+    "Replace administrator or wildcard policies with scoped permissions",
+    "Use IAM Access Analyzer to see which actions are actually used"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "Editing IAM policies has no charge.",
+    "url": "https://aws.amazon.com/lambda/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 26,
+   "name": "Lambda function URLs without authentication",
+   "severity": "high",
+   "service": "Lambda",
+   "frameworks": [
+    "HIPAA",
+    "SOC2"
+   ],
+   "why": "A function URL with no authentication can be called by anyone on the internet.",
+   "fix": [
+    "Switch the URL auth type to AWS_IAM",
+    "Or put the function behind API Gateway with an authorizer",
+    "Delete URLs that are no longer needed"
+   ],
+   "cost": {
+    "label": "Free",
+    "level": 0,
+    "note": "Changing the URL auth type has no charge.",
+    "url": "https://aws.amazon.com/lambda/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 27,
+   "name": "AWS Config does not record all resource types",
+   "severity": "medium",
+   "service": "Config",
+   "frameworks": [
+    "HIPAA",
+    "CIS",
+    "SOC2"
+   ],
+   "why": "A recorder that skips resource types leaves blind spots in change history and compliance checks.",
+   "fix": [
+    "Edit the recorder",
+    "Choose to record all supported resource types"
+   ],
+   "cost": {
+    "label": "$ to $$$",
+    "level": 3,
+    "note": "Recording more resource types raises AWS Config charges.",
+    "url": "https://aws.amazon.com/config/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 28,
+   "name": "Enable GuardDuty in each region in use|Send findings to an alert channel",
+   "severity": "medium",
+   "service": "GuardDuty",
+   "frameworks": [
+    "HIPAA",
+    "SOC2"
+   ],
+   "why": "Without GuardDuty, suspicious activity such as credential misuse or crypto mining is not detected.",
+   "fix": [
+    "Enable GuardDuty in each region in use",
+    "Send findings to an alert channel",
+    "Note that GuardDuty is a paid service with a free trial"
+   ],
+   "cost": {
+    "label": "$$",
+    "level": 2,
+    "note": "GuardDuty is a paid service with a free trial.",
+    "url": "https://aws.amazon.com/guardduty/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": true
+  },
+  {
+   "id": 29,
+   "name": "GuardDuty has open high-severity findings",
+   "severity": "high",
+   "service": "GuardDuty",
+   "frameworks": [
+    "HIPAA",
+    "SOC2"
+   ],
+   "why": "Unresolved high-severity findings indicate active or likely compromise.",
+   "fix": [
+    "Open each finding in the GuardDuty console",
+    "Investigate and contain the affected resource",
+    "Archive the finding once resolved"
+   ],
+   "cost": {
+    "label": "$$",
+    "level": 2,
+    "note": "Needs GuardDuty, which is a paid service.",
+    "url": "https://aws.amazon.com/guardduty/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  },
+  {
+   "id": 30,
+   "name": "Enable Security Hub in each region in use|Choose the standards that apply",
+   "severity": "medium",
+   "service": "Security Hub",
+   "frameworks": [
+    "HIPAA",
+    "SOC2"
+   ],
+   "why": "Security Hub gathers findings from several services and runs ongoing standards checks in one place.",
+   "fix": [
+    "Enable Security Hub in each region in use",
+    "Choose the standards that apply",
+    "Note that Security Hub and AWS Config are paid services"
+   ],
+   "cost": {
+    "label": "$$",
+    "level": 2,
+    "note": "Security Hub is a paid service and also relies on AWS Config.",
+    "url": "https://aws.amazon.com/security-hub/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": true
+  },
+  {
+   "id": 31,
+   "name": "Public entry points without a web application firewall",
+   "severity": "medium",
+   "service": "WAF",
+   "frameworks": [
+    "HIPAA",
+    "SOC2"
+   ],
+   "why": "Internet-facing load balancers and CloudFront distributions without WAF are exposed to common web attacks.",
+   "fix": [
+    "Create a web ACL with the AWS managed rule groups",
+    "Associate it with each public load balancer or distribution",
+    "Start in count mode to check for false positives"
+   ],
+   "cost": {
+    "label": "$$",
+    "level": 2,
+    "note": "WAF is charged per web ACL, per rule and per request.",
+    "url": "https://aws.amazon.com/waf/pricing/",
+    "reviewed": "2026-12-08"
+   },
+   "optional": false
+  }
+ ],
+ "findings": [
+  {
+   "check_id": 6,
+   "account_id": "123456780001",
+   "status": "open",
+   "resources": 1,
+   "resource_ids": [
+    "acme-public-assets-01"
+   ],
+   "regions": [],
+   "first_seen": "2026-08-16",
+   "fixed_on": null
+  },
+  {
+   "check_id": 22,
+   "account_id": "123456780001",
+   "status": "open",
+   "resources": 3,
+   "resource_ids": [
+    "us-east-1:i-0a1b2c3d4e5f-01",
+    "eu-central-1:i-0a1b2c3d4e5f-02",
+    "ap-south-1:i-0a1b2c3d4e5f-03"
+   ],
+   "regions": [
+    "ap-south-1",
+    "eu-central-1",
+    "us-east-1"
+   ],
+   "first_seen": "2026-08-30",
+   "fixed_on": null
+  },
+  {
+   "check_id": 8,
+   "account_id": "123456780001",
+   "status": "open",
+   "resources": 2,
+   "resource_ids": [
+    "us-east-1:sg-0a1b2c-01",
+    "eu-central-1:sg-0a1b2c-02"
+   ],
+   "regions": [
+    "eu-central-1",
+    "us-east-1"
+   ],
+   "first_seen": "2026-08-02",
+   "fixed_on": null
+  },
+  {
+   "check_id": 26,
+   "account_id": "123456780001",
+   "status": "open",
+   "resources": 1,
+   "resource_ids": [
+    "us-east-1:orders-webhook-01"
+   ],
+   "regions": [
+    "us-east-1"
+   ],
+   "first_seen": "2026-08-02",
+   "fixed_on": null
+  },
+  {
+   "check_id": 3,
+   "account_id": "123456780001",
+   "status": "open",
+   "resources": 6,
+   "resource_ids": [
+    "svc-deploy-01",
+    "svc-deploy-02",
+    "svc-deploy-03",
+    "svc-deploy-04",
+    "svc-deploy-05",
+    "svc-deploy-06"
+   ],
+   "regions": [],
+   "first_seen": "2026-09-06",
+   "fixed_on": null
+  },
+  {
+   "check_id": 15,
+   "account_id": "123456780001",
+   "status": "open",
+   "resources": 2,
+   "resource_ids": [
+    "us-east-1:vpc-0a1b2c-01",
+    "eu-central-1:vpc-0a1b2c-02"
+   ],
+   "regions": [
+    "eu-central-1",
+    "us-east-1"
+   ],
+   "first_seen": "2026-08-16",
+   "fixed_on": null
+  },
+  {
+   "check_id": 17,
+   "account_id": "123456780001",
+   "status": "open",
+   "resources": 2,
+   "resource_ids": [
+    "acme-logs-01",
+    "acme-logs-02"
+   ],
+   "regions": [],
+   "first_seen": "2026-08-02",
+   "fixed_on": null
+  },
+  {
+   "check_id": 24,
+   "account_id": "123456780001",
+   "status": "open",
+   "resources": 2,
+   "resource_ids": [
+    "us-east-1:orders-table-01",
+    "eu-central-1:orders-table-02"
+   ],
+   "regions": [
+    "eu-central-1",
+    "us-east-1"
+   ],
+   "first_seen": "2026-08-16",
+   "fixed_on": null
+  },
+  {
+   "check_id": 28,
+   "account_id": "123456780001",
+   "status": "open",
+   "resources": 1,
+   "resource_ids": [
+    "eu-central-1"
+   ],
+   "regions": [
+    "eu-central-1"
+   ],
+   "first_seen": "2026-09-20",
+   "fixed_on": null
+  },
+  {
+   "check_id": 31,
+   "account_id": "123456780001",
+   "status": "open",
+   "resources": 1,
+   "resource_ids": [
+    "us-east-1:acme-public-alb-01"
+   ],
+   "regions": [
+    "us-east-1"
+   ],
+   "first_seen": "2026-08-30",
+   "fixed_on": null
+  },
+  {
+   "check_id": 19,
+   "account_id": "123456780001",
+   "status": "open",
+   "resources": 4,
+   "resource_ids": [
+    "us-east-1:/aws/lambda/fn-01",
+    "eu-central-1:/aws/lambda/fn-02",
+    "ap-south-1:/aws/lambda/fn-03",
+    "us-east-1:/aws/lambda/fn-04"
+   ],
+   "regions": [
+    "ap-south-1",
+    "eu-central-1",
+    "us-east-1"
+   ],
+   "first_seen": "2026-09-20",
+   "fixed_on": null
+  },
+  {
+   "check_id": 12,
+   "account_id": "123456780001",
+   "status": "open",
+   "resources": 1,
+   "resource_ids": [
+    "us-east-1:vpc-0d1e2f-01"
+   ],
+   "regions": [
+    "us-east-1"
+   ],
+   "first_seen": "2026-09-06",
+   "fixed_on": null
+  },
+  {
+   "check_id": 20,
+   "account_id": "123456780001",
+   "status": "open",
+   "resources": 1,
+   "resource_ids": [
+    "no budgets defined-01"
+   ],
+   "regions": [],
+   "first_seen": "2026-09-13",
+   "fixed_on": null
+  },
+  {
+   "check_id": 10,
+   "account_id": "123456780001",
+   "status": "fixed",
+   "resources": 0,
+   "resource_ids": [],
+   "first_seen": "2026-08-20",
+   "fixed_on": "2026-09-26"
+  },
+  {
+   "check_id": 2,
+   "account_id": "123456780001",
+   "status": "fixed",
+   "resources": 0,
+   "resource_ids": [],
+   "first_seen": "2026-08-20",
+   "fixed_on": "2026-09-18"
+  },
+  {
+   "check_id": 18,
+   "account_id": "123456780001",
+   "status": "fixed",
+   "resources": 0,
+   "resource_ids": [],
+   "first_seen": "2026-08-20",
+   "fixed_on": "2026-10-01"
+  },
+  {
+   "check_id": 5,
+   "account_id": "123456780001",
+   "status": "fixed",
+   "resources": 0,
+   "resource_ids": [],
+   "first_seen": "2026-08-20",
+   "fixed_on": "2026-09-12"
+  },
+  {
+   "check_id": 14,
+   "account_id": "123456780001",
+   "status": "fixed",
+   "resources": 0,
+   "resource_ids": [],
+   "first_seen": "2026-08-20",
+   "fixed_on": "2026-09-30"
+  },
+  {
+   "check_id": 13,
+   "account_id": "123456780001",
+   "status": "fixed",
+   "resources": 0,
+   "resource_ids": [],
+   "first_seen": "2026-08-20",
+   "fixed_on": "2026-10-02"
+  }
+ ],
+ "errors": [],
+ "series": [
+  {
+   "week": 1,
+   "title": "New AWS Account Setup",
+   "check_ids": [
+    1,
+    2,
+    20,
+    21
+   ],
+   "gaps": [
+    "AWS Organizations and service control policies"
+   ]
+  },
+  {
+   "week": 2,
+   "title": "S3 Security",
+   "check_ids": [
+    6,
+    7,
+    17
+   ],
+   "gaps": [
+    "Versioning",
+    "Access logging and Object Lock"
+   ]
+  },
+  {
+   "week": 3,
+   "title": "IAM Deep Dive",
+   "check_ids": [
+    3,
+    4,
+    5,
+    18
+   ],
+   "gaps": [
+    "Permission boundaries",
+    "Service control policies",
+    "IAM Access Analyzer"
+   ]
+  },
+  {
+   "week": 4,
+   "title": "VPC and Networking",
+   "check_ids": [
+    8,
+    12,
+    15
+   ],
+   "gaps": [
+    "Network ACLs",
+    "Public and private subnet layout",
+    "NAT Gateway",
+    "VPC endpoints and PrivateLink"
+   ]
+  },
+  {
+   "week": 5,
+   "title": "EC2 Security",
+   "check_ids": [
+    8,
+    22,
+    23
+   ],
+   "gaps": [
+    "Key pair handling",
+    "Patch management with Systems Manager",
+    "AMI hardening"
+   ]
+  },
+  {
+   "week": 6,
+   "title": "Databases and Secrets Manager",
+   "check_ids": [
+    9,
+    11
+   ],
+   "gaps": [
+    "RDS encryption in transit (SSL)",
+    "Secrets Manager rotation",
+    "Least-privilege database users"
+   ]
+  },
+  {
+   "week": 7,
+   "title": "DynamoDB Security",
+   "check_ids": [
+    14,
+    24
+   ],
+   "gaps": [
+    "AWS-owned versus customer-managed keys",
+    "LeadingKeys row-level access",
+    "VPC endpoints for DynamoDB"
+   ]
+  },
+  {
+   "week": 8,
+   "title": "Lambda Security",
+   "check_ids": [
+    25,
+    26
+   ],
+   "gaps": [
+    "Environment variable encryption",
+    "VPC configuration",
+    "Code signing",
+    "X-Ray tracing"
+   ]
+  },
+  {
+   "week": 9,
+   "title": "CloudWatch and Logging",
+   "check_ids": [
+    10,
+    13,
+    19
+   ],
+   "gaps": [
+    "Metric filters and alarms",
+    "Anomaly detection"
+   ]
+  },
+  {
+   "week": 10,
+   "title": "AWS Config and Compliance",
+   "check_ids": [
+    16,
+    27
+   ],
+   "gaps": [
+    "Managed rules",
+    "Conformance packs",
+    "Automated remediation"
+   ]
+  },
+  {
+   "week": 11,
+   "title": "GuardDuty and Threat Detection",
+   "check_ids": [
+    28,
+    29
+   ],
+   "gaps": [
+    "Automated response with EventBridge",
+    "Custom threat intelligence lists"
+   ]
+  },
+  {
+   "week": 12,
+   "title": "Security Hub and WAF",
+   "check_ids": [
+    30,
+    31
+   ],
+   "gaps": [
+    "Security Hub standards enabled",
+    "Shield Advanced",
+    "Firewall Manager"
+   ]
+  }
+ ]
+}

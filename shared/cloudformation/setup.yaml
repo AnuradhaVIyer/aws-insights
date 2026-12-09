@@ -1,0 +1,600 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  AWS Insights self-hosted setup. Creates the dashboard bucket, optional cost
+  export bucket and FOCUS 1.2 Data Export, IAM roles and optional BCM Data
+  Exports policy, scheduled EventBridge rules, and Lambda functions in this
+  AWS account.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: Organization }
+        Parameters: [OrganizationName, MonthlyBudget]
+      - Label: { default: Features }
+        Parameters: [EnableSecurity, EnableCost, EnableIdleScan, EnableCloudFront]
+      - Label: { default: Buckets and cost export }
+        Parameters: [DashboardBucketName, ExportBucketName, ExportPrefix, CreateExportBucket, CreateCostExport, CostExportName]
+      - Label: { default: Advanced }
+        Parameters: [SecurityLambdaRoleName, CostLambdaRoleName, CreateBcmDataExportsPolicy, BcmDataExportsPolicyName, LambdaCodeBucket, LambdaCodeKeyPrefix]
+
+Parameters:
+  OrganizationName:
+    Type: String
+    Default: My Organization
+    MaxLength: 60
+    AllowedPattern: "^[A-Za-z0-9 ._&-]+$"
+    Description: Name shown on the dashboards.
+
+  MonthlyBudget:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    Description: Monthly AWS budget in US dollars. Use 0 if there is no budget.
+
+  DashboardBucketName:
+    Type: String
+    Description: Name of the bucket to create for the dashboards and their data. Must be globally unique.
+    MinLength: 3
+    MaxLength: 63
+    AllowedPattern: "^[a-z0-9][a-z0-9.-]*[a-z0-9]$"
+
+  EnableSecurity:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Enable the security and compliance scan, role, schedule, and Lambda function.
+
+  SecurityLambdaRoleName:
+    Type: String
+    Default: SecurityScannerLambdaRole
+    Description: Name of the security scanner Lambda execution role.
+
+  EnableCost:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Enable the cost dashboard, role, schedule, and Lambda function.
+
+  CostLambdaRoleName:
+    Type: String
+    Default: CostMeterLambdaRole
+    Description: Name of the Cost Compliance Lambda execution role.
+
+  ExportBucketName:
+    Type: String
+    Default: none
+    Description: Name of the separate bucket that holds the Data Export (FOCUS). Must be globally unique and different from DashboardBucketName. Required when EnableCost is true; leave as "none" otherwise.
+
+  ExportPrefix:
+    Type: String
+    Default: cost
+    Description: S3 path prefix configured in the Data Export (for example, cost or cost-exports).
+
+  CreateExportBucket:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Create a private export bucket with the policy AWS Data Exports needs. Deploy in the payer/billing account.
+
+  CreateCostExport:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Automatically create a daily FOCUS 1.2 Data Export in Billing and Cost Management (deploy in the payer/billing account). Requires CreateExportBucket=true.
+
+  CostExportName:
+    Type: String
+    Default: focus-daily
+    Description: Name of the AWS Data Export created when CreateCostExport is true.
+
+  EnableIdleScan:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Include read-only resource inspection permissions for idle-resource checks.
+
+  CreateBcmDataExportsPolicy:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Create the standalone IAM managed policy granting BCM Data Exports and Cost Explorer read permissions.
+
+  BcmDataExportsPolicyName:
+    Type: String
+    Default: AwsInsightsBcmDataExportsPolicy
+    Description: Name of the IAM managed policy created for Data Exports and Cost Explorer access.
+
+  LambdaCodeBucket:
+    Type: String
+    Description: S3 bucket containing packaged Lambda zip artifacts (security-lambda.zip and cost-lambda.zip).
+
+  LambdaCodeKeyPrefix:
+    Type: String
+    Default: aws-insights
+    Description: Prefix inside LambdaCodeBucket for security-lambda.zip and cost-lambda.zip.
+
+  EnableCloudFront:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Create a CloudFront distribution (HTTPS, Origin Access Control) in front of the private dashboard bucket.
+
+Conditions:
+  UseSecurity: !Equals [!Ref EnableSecurity, "true"]
+  UseCost: !Equals [!Ref EnableCost, "true"]
+  MakeExportBucket: !And
+    - !Equals [!Ref EnableCost, "true"]
+    - !Equals [!Ref CreateExportBucket, "true"]
+  MakeCostExport: !And
+    - !Equals [!Ref EnableCost, "true"]
+    - !Equals [!Ref CreateCostExport, "true"]
+  UseIdleScan: !And
+    - !Equals [!Ref EnableCost, "true"]
+    - !Equals [!Ref EnableIdleScan, "true"]
+  MakeBcmDataExportsPolicy: !And
+    - !Equals [!Ref EnableCost, "true"]
+    - !Equals [!Ref CreateBcmDataExportsPolicy, "true"]
+  UseCloudFront: !Equals [!Ref EnableCloudFront, "true"]
+
+Rules:
+  ExportBucketRequiredForCost:
+    RuleCondition: !Equals [!Ref EnableCost, "true"]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref ExportBucketName, "none"]]
+        AssertDescription: ExportBucketName is required when EnableCost is true.
+
+  CostExportNeedsExportBucket:
+    RuleCondition: !Equals [!Ref CreateCostExport, "true"]
+    Assertions:
+      - Assert: !Equals [!Ref CreateExportBucket, "true"]
+        AssertDescription: CreateCostExport requires CreateExportBucket=true.
+
+  ExportBucketMustBeSeparate:
+    RuleCondition: !Equals [!Ref CreateExportBucket, "true"]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref ExportBucketName, !Ref DashboardBucketName]]
+        AssertDescription: ExportBucketName must differ from DashboardBucketName.
+
+Resources:
+  # ---------------------------------------------------------------- dashboard
+  DashboardBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref DashboardBucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  DashboardBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DashboardBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt DashboardBucket.Arn
+              - !Sub "${DashboardBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": "false"
+          - !If
+            - UseCloudFront
+            - Sid: AllowCloudFrontServicePrincipalReadOnly
+              Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource: !Sub "${DashboardBucket.Arn}/*"
+              Condition:
+                StringEquals:
+                  "AWS:SourceAccount": !Ref "AWS::AccountId"
+                  "AWS:SourceArn": !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${DashboardDistribution}"
+            - !Ref AWS::NoValue
+
+  # ---------------------------------------------------------------- security
+  SecurityScannerLambdaRole:
+    Type: AWS::IAM::Role
+    Condition: UseSecurity
+    Properties:
+      RoleName: !Ref SecurityLambdaRoleName
+      Description: Execution role for the AWS Insights security scanner Lambda in this account.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: "sts:AssumeRole"
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - arn:aws:iam::aws:policy/SecurityAudit
+        - arn:aws:iam::aws:policy/job-function/ViewOnlyAccess
+      Policies:
+        - PolicyName: SecurityScannerDashboardWritePolicy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: WriteSecurityResults
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                  - s3:ListBucket
+                Resource:
+                  - !GetAtt DashboardBucket.Arn
+                  - !Sub "${DashboardBucket.Arn}/data/security/*"
+              - Sid: ReadBudgets
+                Effect: Allow
+                Action:
+                  - budgets:ViewBudget
+                Resource: "*"
+
+  SecurityScannerFunction:
+    Type: AWS::Lambda::Function
+    Condition: UseSecurity
+    DependsOn: SecurityScannerLambdaRole
+    Properties:
+      FunctionName: aws-insights-security-lambda
+      Runtime: python3.12
+      Handler: lambda_function.lambda_handler
+      Role: !GetAtt SecurityScannerLambdaRole.Arn
+      Timeout: 300
+      MemorySize: 512
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Sub "${LambdaCodeKeyPrefix}/security-lambda.zip"
+      Environment:
+        Variables:
+                    CONFIG_JSON: !Sub '{"region_workers":6,"organizations":[{"name":"${OrganizationName}","account":{"id":"${AWS::AccountId}","name":"${OrganizationName}"},"regions":[],"hipaa_in_scope":false,"output":{"bucket":"${DashboardBucketName}","prefix":"data/security/"}}]}'
+
+  SecurityScannerScheduleRule:
+    Type: AWS::Events::Rule
+    Condition: UseSecurity
+    Properties:
+      Name: aws-insights-security-lambda-schedule
+      ScheduleExpression: rate(1 day)
+      State: ENABLED
+      Targets:
+        - Id: SecurityScannerTarget
+          Arn: !GetAtt SecurityScannerFunction.Arn
+
+  SecurityScannerInvokePermission:
+    Type: AWS::Lambda::Permission
+    Condition: UseSecurity
+    Properties:
+      FunctionName: !Ref SecurityScannerFunction
+      Action: "lambda:InvokeFunction"
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt SecurityScannerScheduleRule.Arn
+
+  # ---------------------------------------------------------------- cost
+  ExportBucket:
+    Type: AWS::S3::Bucket
+    Condition: MakeExportBucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref ExportBucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  ExportBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: MakeExportBucket
+    Properties:
+      Bucket: !Ref ExportBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt ExportBucket.Arn
+              - !Sub "${ExportBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": "false"
+          - Sid: AllowDataExportsBucketPolicyCheck
+            Effect: Allow
+            Principal:
+              Service:
+                - billingreports.amazonaws.com
+                - bcm-data-exports.amazonaws.com
+            Action: s3:GetBucketPolicy
+            Resource: !GetAtt ExportBucket.Arn
+            Condition:
+              StringLike:
+                "aws:SourceAccount": !Ref "AWS::AccountId"
+              ArnLike:
+                "aws:SourceArn":
+                  - !Sub "arn:aws:cur:us-east-1:${AWS::AccountId}:definition/*"
+                  - !Sub "arn:aws:bcm-data-exports:us-east-1:${AWS::AccountId}:export/*"
+          - Sid: AllowDataExportsWriteObjects
+            Effect: Allow
+            Principal:
+              Service:
+                - billingreports.amazonaws.com
+                - bcm-data-exports.amazonaws.com
+            Action: s3:PutObject
+            Resource: !Sub "${ExportBucket.Arn}/*"
+            Condition:
+              StringLike:
+                "aws:SourceAccount": !Ref "AWS::AccountId"
+              ArnLike:
+                "aws:SourceArn":
+                  - !Sub "arn:aws:cur:us-east-1:${AWS::AccountId}:definition/*"
+                  - !Sub "arn:aws:bcm-data-exports:us-east-1:${AWS::AccountId}:export/*"
+
+  FocusCostExport:
+    Type: AWS::BCMDataExports::Export
+    Condition: MakeCostExport
+    DependsOn: ExportBucketPolicy
+    Properties:
+      Export:
+        Name: !Ref CostExportName
+        DataQuery:
+          QueryStatement: >
+            SELECT BillingAccountId, ChargePeriodStart, ChargePeriodEnd,
+            BilledCost, EffectiveCost, ListCost, BillingCurrency,
+            ChargeCategory, ChargeDescription, ServiceCategory,
+            ServiceName, RegionId, Tags, SkuMeter, x_ServiceCode, x_Operation
+            FROM FOCUS_1_2_AWS
+          TableConfigurations:
+            FOCUS_1_2_AWS:
+              TIME_GRANULARITY: DAILY
+        DestinationConfigurations:
+          S3Destination:
+            S3Bucket: !Ref ExportBucketName
+            S3Prefix: !Ref ExportPrefix
+            S3Region: !Ref "AWS::Region"
+            S3OutputConfigurations:
+              OutputType: CUSTOM
+              Format: TEXT_OR_CSV
+              Compression: GZIP
+              Overwrite: OVERWRITE_REPORT
+        RefreshCadence:
+          Frequency: SYNCHRONOUS
+
+  CostMeterLambdaRole:
+    Type: AWS::IAM::Role
+    Condition: UseCost
+    Properties:
+      RoleName: !Ref CostLambdaRoleName
+      Description: Execution role for the AWS Insights cost meter Lambda in this account.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: "sts:AssumeRole"
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: CostMeterDataAccessPolicy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ReadCostExports
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:ListBucket
+                Resource:
+                  - !Sub "arn:aws:s3:::${ExportBucketName}"
+                  - !Sub "arn:aws:s3:::${ExportBucketName}/${ExportPrefix}/*"
+              - Sid: ReadCredits
+                Effect: Allow
+                Action:
+                  - billing:GetCredits
+                Resource: "*"
+              - Sid: WriteCostDashboardData
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                  - s3:ListBucket
+                Resource:
+                  - !GetAtt DashboardBucket.Arn
+                  - !Sub "${DashboardBucket.Arn}/data/cost/*"
+
+  CostMeterIdleScanPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Condition: UseIdleScan
+    Properties:
+      ManagedPolicyName: !Sub "${CostLambdaRoleName}IdleScanPolicy"
+      Description: Read-only resource inspection permissions for idle-resource checks.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: IdleResourceInspection
+            Effect: Allow
+            Action:
+              - ec2:DescribeRegions
+              - ec2:DescribeInstances
+              - ec2:DescribeVolumes
+              - ec2:DescribeAddresses
+              - ec2:DescribeNatGateways
+              - rds:DescribeDBInstances
+              - elasticloadbalancing:DescribeLoadBalancers
+              - elasticloadbalancing:DescribeTargetGroups
+              - elasticloadbalancing:DescribeTargetHealth
+            Resource: "*"
+      Roles:
+        - !Ref CostLambdaRoleName
+
+  AwsInsightsBcmDataExportsPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Condition: MakeBcmDataExportsPolicy
+    Properties:
+      ManagedPolicyName: !Ref BcmDataExportsPolicyName
+      Description: Allows managing AWS Data Exports and reading Cost Explorer billing data for AWS Insights.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DataExportsAccess
+            Effect: Allow
+            Action:
+              - bcm-data-exports:Get*
+              - bcm-data-exports:List*
+              - bcm-data-exports:CreateExport
+              - bcm-data-exports:UpdateExport
+              - bcm-data-exports:TagResource
+            Resource: "*"
+          - Sid: CostExplorerRead
+            Effect: Allow
+            Action:
+              - ce:Get*
+              - ce:List*
+              - ce:Describe*
+            Resource: "*"
+  CostMeterFunction:
+    Type: AWS::Lambda::Function
+    Condition: UseCost
+    DependsOn: CostMeterLambdaRole
+    Properties:
+      FunctionName: aws-insights-cost-lambda
+      Runtime: python3.12
+      Handler: lambda_function.lambda_handler
+      Role: !GetAtt CostMeterLambdaRole.Arn
+      Timeout: 300
+      MemorySize: 512
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Sub "${LambdaCodeKeyPrefix}/cost-lambda.zip"
+      Environment:
+        Variables:
+          CONFIG_JSON: !Sub
+            - '{"name":"${OrganizationName}","export":{"bucket":"${ExportBucketName}","prefix":"${ExportPrefix}","name":"${CostExportName}"},"output":{"bucket":"${DashboardBucketName}","prefix":"data/cost/"},"budget_monthly":${MonthlyBudget},"idle_scan":${IdleScan}}'
+            - IdleScan: !If [UseIdleScan, '{"regions":[]}', "null"]
+
+  CostMeterScheduleRule:
+    Type: AWS::Events::Rule
+    Condition: UseCost
+    Properties:
+      Name: aws-insights-cost-lambda-schedule
+      ScheduleExpression: rate(1 day)
+      State: ENABLED
+      Targets:
+        - Id: CostMeterTarget
+          Arn: !GetAtt CostMeterFunction.Arn
+
+  CostMeterInvokePermission:
+    Type: AWS::Lambda::Permission
+    Condition: UseCost
+    Properties:
+      FunctionName: !Ref CostMeterFunction
+      Action: "lambda:InvokeFunction"
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt CostMeterScheduleRule.Arn
+  
+#--------------------------------------------------------------------------------CloudFront
+  DashboardOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Condition: UseCloudFront
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${DashboardBucketName}-oac"
+        Description: OAC allowing CloudFront to read the private AWS Insights dashboard bucket
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  DashboardDistribution:
+    Type: AWS::CloudFront::Distribution
+    Condition: UseCloudFront
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub "AWS Insights dashboard distribution for ${DashboardBucketName}"
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_100
+        Origins:
+          - Id: DashboardBucketOrigin
+            DomainName: !GetAtt DashboardBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt DashboardOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: DashboardBucketOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+            - GET
+            - HEAD
+          CachedMethods:
+            - GET
+            - HEAD
+          Compress: true
+          ForwardedValues:
+            QueryString: false
+            Cookies:
+              Forward: none
+          MinTTL: 0
+          DefaultTTL: 300
+          MaxTTL: 86400
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+        Restrictions:
+          GeoRestriction:
+            RestrictionType: none
+
+
+Outputs:
+  AccountId:
+    Description: Account ID where AWS Insights is deployed.
+    Value: !Ref "AWS::AccountId"
+
+  DashboardBucketName:
+    Description: Upload the dashboard HTML files to the root of this bucket.
+    Value: !Ref DashboardBucket
+
+  SecurityScannerFunctionArn:
+    Condition: UseSecurity
+    Value: !GetAtt SecurityScannerFunction.Arn
+
+  CostMeterFunctionArn:
+    Condition: UseCost
+    Value: !GetAtt CostMeterFunction.Arn
+
+  ExportBucketName:
+    Condition: MakeExportBucket
+    Description: Choose this bucket and the prefix when creating the Data Export.
+    Value: !Ref ExportBucket
+
+  BcmDataExportsPolicyArn:
+    Condition: MakeBcmDataExportsPolicy
+    Description: ARN of the IAM policy for BCM Data Exports and Cost Explorer access.
+    Value: !Ref AwsInsightsBcmDataExportsPolicy
+  
+  CloudFrontDomainName:
+    Condition: UseCloudFront
+    Description: HTTPS address of the AWS Insights dashboard.
+    Value: !GetAtt DashboardDistribution.DomainName

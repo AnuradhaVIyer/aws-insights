@@ -1,0 +1,103 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Standalone CloudFront distribution with Origin Access Control (OAC) for the private
+  AWS Insights dashboard S3 bucket, enforcing HTTPS without opening the bucket publicly.
+
+Parameters:
+  DashboardBucketName:
+    Type: String
+    Description: Name of the private S3 bucket holding index.html, dashboard HTML files, and data/.
+    MinLength: 3
+    MaxLength: 63
+    AllowedPattern: "^[a-z0-9][a-z0-9.-]*[a-z0-9]$"
+  DashboardBucketRegion:
+    Type: String
+    Default: us-east-1
+    Description: AWS region where DashboardBucketName resides (e.g., us-east-1, ap-south-1, eu-west-1).
+  AttachBucketPolicy:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      Set to "true" only if setup.yaml is not managing DashboardBucketPolicy with CloudFrontDistributionArn.
+
+Conditions:
+  ShouldAttachBucketPolicy: !Equals [!Ref AttachBucketPolicy, "true"]
+
+Resources:
+  DashboardOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${DashboardBucketName}-oac"
+        Description: OAC allowing CloudFront to read private AWS Insights dashboard bucket
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  DashboardDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub "AWS Insights dashboard distribution for ${DashboardBucketName}"
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_100
+        Origins:
+          - Id: DashboardBucketOrigin
+            DomainName: !Sub "${DashboardBucketName}.s3.${DashboardBucketRegion}.amazonaws.com"
+            OriginAccessControlId: !GetAtt DashboardOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: DashboardBucketOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+            - GET
+            - HEAD
+          CachedMethods:
+            - GET
+            - HEAD
+          Compress: true
+          ForwardedValues:
+            QueryString: false
+            Cookies:
+              Forward: none
+          MinTTL: 0
+          DefaultTTL: 300
+          MaxTTL: 86400
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+        Restrictions:
+          GeoRestriction:
+            RestrictionType: none
+
+  DashboardBucketCloudFrontPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: ShouldAttachBucketPolicy
+    Properties:
+      Bucket: !Ref DashboardBucketName
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCloudFrontServicePrincipalReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: "s3:GetObject"
+            Resource: !Sub "arn:aws:s3:::${DashboardBucketName}/*"
+            Condition:
+              StringEquals:
+                "AWS:SourceAccount": !Ref "AWS::AccountId"
+                "AWS:SourceArn": !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${DashboardDistribution}"
+
+Outputs:
+  CloudFrontDistributionId:
+    Description: CloudFront distribution ID.
+    Value: !Ref DashboardDistribution
+  CloudFrontDistributionArn:
+    Description: Pass this into setup.yaml (EnableCloudFront=true) for the S3 bucket policy.
+    Value: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${DashboardDistribution}"
+  CloudFrontDomainName:
+    Description: HTTPS domain name for the AWS Insights dashboard.
+    Value: !GetAtt DashboardDistribution.DomainName

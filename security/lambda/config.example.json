@@ -1,0 +1,22 @@
+{
+  "region_workers": 6,
+  "organizations": [
+    {
+      "name": "Example Organization",
+      "account": {
+        "id": "111122223333",
+        "name": "prod-account"        
+      },
+      "regions": [],
+      "hipaa_in_scope": false,
+      "output": {
+        "bucket": "org-id-security-example",
+        "prefix": "data/security/"
+      },
+      "notify": {
+        "from": "reports@example.org",
+        "to": ["owner@example.org"]
+      }
+    }
+  ]
+}
