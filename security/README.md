@@ -4,6 +4,7 @@ Open-source security scanner that runs inside an organization's own AWS account,
 
 Built as a transparent, self-hosted alternative for small teams and NGOs that want practical security checks without paid posture tools, seat licenses, or external provider hops.
 
+
 ## Files
 
 | File | Purpose |
