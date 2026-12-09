@@ -10,11 +10,11 @@ AWS Insights is an independent tool and is not provided or endorsed by AWS.
 
 ## Architecture
 ![Architecture Diagram](assets/AWS-Insights-Architecture-Diagram.png)
-- **Region & Stack (`us-east-1`):** CloudFormation (`setup.yaml`) provisions the daily EventBridge schedules, Cost and Security Lambda functions, IAM roles, the dashboard S3 bucket (`<org>-insights-dashboard`), and—when enabled—the cost export S3 bucket (`<org>-insights-exports`).
+- **Region & Stack (`us-east-1`):** CloudFormation (`setup.yaml`) provisions the daily EventBridge schedules, Cost and Security Lambda functions, IAM roles, the dashboard S3 bucket (`<org>-aws-insights`), and—when enabled—the cost export S3 bucket (`<org>-insights-exports`).
 - **Lambda Artifacts Bucket (`<org>-lambda-artifacts`):** Created ahead of stack deployment so CloudFormation can pull `cost-lambda.zip` and `security-lambda.zip` during function creation.
 - **AWS Billing & Cost Management Data Exports (FOCUS 1.2):** Generates FOCUS 1.2 export files and writes them into `<org>-insights-exports` (typically configured in the payer/management or standalone account).
 - **EventBridge & Lambda Scanners:** Daily triggers invoke the Cost and Security Lambdas inside your AWS account using least-privilege permissions and `CONFIG_JSON`. The Cost Lambda reads FOCUS 1.2 files from `<org>-insights-exports` and writes `data/cost/` JSON reports; the Security Lambda audits account posture and writes `data/security/` JSON reports.
-- **Dashboard Bucket (`<org>-insights-dashboard`) & Optional CloudFront:** Holds static HTML dashboards (`index.html`, `cost-dashboard.html`, `security-dashboard.html`) alongside `data/cost/` and `data/security/` JSON outputs, optionally served over HTTPS via CloudFront.
+- **Dashboard Bucket (`<org>-aws-insights`) & Optional CloudFront:** Holds static HTML dashboards (`index.html`, `cost-dashboard.html`, `security-dashboard.html`) alongside `data/cost/` and `data/security/` JSON outputs, optionally served over HTTPS via CloudFront.
 
 ## Layout
 
@@ -84,6 +84,34 @@ The overall score on the overview page is the simple average of the enabled pill
 
 The cost score is out of 100: budget pace 40 (full marks at or under budget, zero at 130 percent of budget), idle waste 30 (full marks at 1 percent of spend or less, zero at 10 percent or more), and tag coverage 30 (full marks at 95 percent of spend fully tagged, zero at 50 percent or less). A part that cannot be measured is left out and the rest is rescaled. The security score is the severity-weighted share of passing checks.
 
+## Requirements
+
+- An AWS account and permission to create CloudFormation stacks, IAM roles, Lambda functions and S3 buckets.
+- AWS CLI v2, configured with `aws configure` (or SSO).
+- Python 3.9 or later, with `pip` and internet access. `scripts/package_lambdas.py` downloads the latest `boto3` when it builds the cost package.
+- Git, to clone this repository.
+
+On Windows, use `python` (or `py`) in the commands below. On Linux and macOS, use `python3`.
+
+## Permissions needed to deploy
+
+The person who deploys needs permission to create the following in the target account (`us-east-1`):
+
+- **CloudFormation:** create, update and delete stacks, with `CAPABILITY_NAMED_IAM`.
+- **S3:** create buckets and set their policy, encryption, public access block and ownership controls. Read access to the bucket that holds the Lambda zips (`LambdaCodeBucket`), which must be in the same region as the stack.
+- **IAM:** create roles and managed policies, attach policies, and pass the roles to Lambda (`iam:PassRole`).
+- **Lambda:** create functions and add the permission that lets EventBridge invoke them.
+- **EventBridge:** create the daily schedule rules and their targets.
+- **Only if you turn them on:** CloudFront (distribution and origin access control), and Billing and Cost Management Data Exports (`bcm-data-exports:CreateExport`) when `CreateCostExport=true`.
+
+Before deploying:
+
+1. Use a user or role with the rights above. For a first trial, an administrator in a test account is simplest. A least-privilege installer policy is on the Roadmap.
+2. For the cost pillar, deploy in the payer (management) account, because Data Exports are created there.
+3. To open Billing and Cost Management as an IAM user or role, the root user must first turn on "IAM user and role access to Billing information" in the account settings.
+
+The permissions the Lambdas use at run time are created by the stack. The security role uses `SecurityAudit`, `ViewOnlyAccess` and `budgets:ViewBudget`, and the cost role uses read access to the export bucket, `billing:GetCredits` and, if idle scan is on, read-only EC2, RDS and load balancer describe calls. Both write only to their own `data/` folder in the dashboard bucket.
+
 ## End-to-end deployment
 
 CloudFormation provisions the dashboard bucket, optional cost export bucket, IAM execution roles, Lambda functions, and daily EventBridge schedules—but it does **not** create the Lambda artifact bucket or upload local files from disk. Follow this order:
@@ -93,10 +121,10 @@ CloudFormation provisions the dashboard bucket, optional cost export bucket, IAM
 If you are updating or publishing the standalone demo site:
 
 ```bash
-python3 cost/tools/make_sample_data.py
-python3 security/tools/make_sample_data.py
-python3 scripts/build_demo.py --check
-python3 scripts/build_demo.py --out ../aws-insights-demo
+python cost/tools/make_sample_data.py
+python security/tools/make_sample_data.py
+python scripts/build_demo.py --check
+python scripts/build_demo.py --out ../aws-insights-demo
 ```
 
 `build_demo.py` copies `index.html`, both dashboards, both `sample-data/` trees, `series.html`, and `demo/README.md`, and fails validation if any real 12-digit account ID, ARN, or email address is detected.
@@ -104,10 +132,10 @@ python3 scripts/build_demo.py --out ../aws-insights-demo
 ### 2. Package the Lambda functions
 
 ```bash
-python3 scripts/package_lambdas.py
+python scripts/package_lambdas.py
 ```
 
-This creates `dist/cost-lambda.zip` and `dist/security-lambda.zip` containing only `lambda_function.py`. Keep `dist/` in `.gitignore`.
+This creates `dist/cost-lambda.zip` and `dist/security-lambda.zip`. The security package contains only `lambda_function.py`. The cost package also bundles the latest `boto3`, because the Billing credits API is newer than the `boto3` included in the Lambda runtime. Keep `dist/` in `.gitignore`.
 
 ### 3. Create the Lambda artifact bucket and upload the zips
 
@@ -131,7 +159,7 @@ aws cloudformation deploy \
   --stack-name aws-insights \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameter-overrides \
-    DashboardBucketName=your-org-insights-dashboard \
+    DashboardBucketName=your-org-aws-insights \
     LambdaCodeBucket=your-org-lambda-artifacts \
     LambdaCodeKeyPrefix=aws-insights \
     EnableSecurity=true \
@@ -148,9 +176,9 @@ If you prefer manual setup instead of CloudFormation, reference templates for th
 
 1. Upload `overview/index.html`, `cost/dashboard/cost-dashboard.html`, and `security/dashboard/security-dashboard.html` to the root of `DashboardBucketName`:
    ```bash
-   aws s3 cp overview/index.html s3://your-org-insights-dashboard/index.html
-   aws s3 cp cost/dashboard/cost-dashboard.html s3://your-org-insights-dashboard/cost-dashboard.html
-   aws s3 cp security/dashboard/security-dashboard.html s3://your-org-insights-dashboard/security-dashboard.html
+   aws s3 cp overview/index.html s3://your-org-aws-insights/index.html
+   aws s3 cp cost/dashboard/cost-dashboard.html s3://your-org-aws-insights/cost-dashboard.html
+   aws s3 cp security/dashboard/security-dashboard.html s3://your-org-aws-insights/security-dashboard.html
    ```
 2. In the AWS Billing and Cost Management console (payer account), create a **FOCUS 1.2** Data Export pointing to `ExportBucketName` and `ExportPrefix` (see `cost/README.md`).
 
@@ -164,7 +192,7 @@ Deployment settings (account IDs, bucket names, budgets, tag keys) are not store
 2. Regenerate sample data if the data format changed (`cost/tools/make_sample_data.py`, `security/tools/make_sample_data.py`).
 3. Tag a release, for example `v1.2`.
 4. Run `scripts/build_demo.py`, review `git status` in the demo repository, then commit and push.
-5. Package the Lambdas with `python3 scripts/package_lambdas.py`, upload the updated zips to `LambdaCodeBucket`, and redeploy/update the CloudFormation stack.
+5. Package the Lambdas with `python scripts/package_lambdas.py`, upload the updated zips to `LambdaCodeBucket`, and redeploy/update the CloudFormation stack.
 6. Upload updated dashboard HTML files (`index.html`, `cost-dashboard.html`, `security-dashboard.html`) to `DashboardBucketName`.
 
 ## Testing
