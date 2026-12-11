@@ -152,7 +152,7 @@ After each scan, the Lambda writes `data/security/summary.json` with the overall
 ```json
 {
   "schema": "1.0",
-  "organization": "Sample Company",
+  "organization": "Sample Organization",
   "source": "demo",
   "latest": "security-2026-10-04.json",
   "updated_at": "2026-10-04T02:00:00+00:00",

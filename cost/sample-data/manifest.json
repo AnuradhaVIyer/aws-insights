@@ -22,5 +22,6 @@
       "cc-204-data-platform",
       "cc-309-shared-services"
     ]
-  }
+  },
+  "organization": "Sample Organization"
 }

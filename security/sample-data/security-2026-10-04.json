@@ -3,7 +3,7 @@
  "scoring_version": 2,
  "generated_at": "2026-10-04T02:00:00+00:00",
  "scan_date": "2026-10-04",
- "organization": "Sample Company",
+ "organization": "Sample Organisation",
  "summary": {
   "score": 66,
   "open": 13,
@@ -147,7 +147,7 @@
  "accounts": [
   {
    "id": "123456780001",
-   "name": "acme-prod",
+   "name": "Sample Organization",
    "score": 66,
    "open": 13,
    "critical": 1,

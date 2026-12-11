@@ -86,6 +86,7 @@ def main():
     manifest_path = os.path.join(OUT, "manifest.json")
     with open(manifest_path, encoding="utf-8") as fh:
         manifest = json.load(fh)
+    manifest["organization"] = "Sample Organization"
     manifest["first_month"] = f"{FIRST:%Y-%m}"
     manifest["regions"] = sorted(regions)
     manifest["tags"] = {k: sorted(tag_values[k] | {L.UNTAGGED}) for k in TAG_KEYS}

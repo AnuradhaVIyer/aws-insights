@@ -11,7 +11,7 @@ import lambda_function as L  # noqa: E402
 TODAY = date(2026, 10, 4)
 OUT = os.path.join(HERE, "..", "sample-data")
 
-ACCOUNT = {"id": "123456780001", "name": "acme-prod"}
+ACCOUNT = {"id": "123456780001", "name": "Sample Organization"}
 FAIL = {3: 6, 6: 1, 8: 2, 12: 1, 15: 2, 17: 2, 19: 4, 20: 1, 22: 3, 24: 2, 26: 1, 28: 1, 31: 1}
 FIXED = [
     (5, "2026-09-12"),
@@ -88,7 +88,7 @@ def previous_report():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    report = L.build_report("Sample Company", [ACCOUNT], results(), previous_report(), TODAY)
+    report = L.build_report("Sample Organisation", [ACCOUNT], results(), previous_report(), TODAY)
     report["generated_at"] = "2026-10-04T02:00:00+00:00"
     report["series"] = [
         {"week": w, "title": t, "check_ids": ids, "gaps": gaps} for w, t, ids, gaps in SERIES
