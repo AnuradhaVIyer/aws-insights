@@ -8,3 +8,5 @@ dist/
 __pycache__/
 *.pyc
 hits*.txt
+cost-out.json
+security-out.json

@@ -119,6 +119,12 @@ Parameters:
     AllowedValues: ["true", "false"]
     Description: Create a CloudFront distribution (HTTPS, Origin Access Control) in front of the private dashboard bucket.
 
+  EnableS3Website:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Turn on S3 static website hosting and make the dashboard bucket publicly readable over HTTP. Anyone with the address can read all dashboard data. Not compatible with EnableCloudFront.
+
 Conditions:
   UseSecurity: !Equals [!Ref EnableSecurity, "true"]
   UseCost: !Equals [!Ref EnableCost, "true"]
@@ -135,6 +141,7 @@ Conditions:
     - !Equals [!Ref EnableCost, "true"]
     - !Equals [!Ref CreateBcmDataExportsPolicy, "true"]
   UseCloudFront: !Equals [!Ref EnableCloudFront, "true"]
+  UseS3Website: !Equals [!Ref EnableS3Website, "true"]
 
 Rules:
   ExportBucketRequiredForCost:
@@ -155,6 +162,12 @@ Rules:
       - Assert: !Not [!Equals [!Ref ExportBucketName, !Ref DashboardBucketName]]
         AssertDescription: ExportBucketName must differ from DashboardBucketName.
 
+  WebsiteNotWithCloudFront:
+    RuleCondition: !Equals [!Ref EnableS3Website, "true"]
+    Assertions:
+      - Assert: !Equals [!Ref EnableCloudFront, "false"]
+        AssertDescription: EnableS3Website and EnableCloudFront cannot both be true.
+
 Resources:
   # ---------------------------------------------------------------- dashboard
   DashboardBucket:
@@ -165,9 +178,13 @@ Resources:
       BucketName: !Ref DashboardBucketName
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
-        BlockPublicPolicy: true
         IgnorePublicAcls: true
-        RestrictPublicBuckets: true
+        BlockPublicPolicy: !If [UseS3Website, false, true]
+        RestrictPublicBuckets: !If [UseS3Website, false, true]
+      WebsiteConfiguration: !If
+        - UseS3Website
+        - IndexDocument: index.html
+        - !Ref AWS::NoValue
       OwnershipControls:
         Rules:
           - ObjectOwnership: BucketOwnerEnforced
@@ -183,16 +200,27 @@ Resources:
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
-          - Sid: DenyInsecureTransport
-            Effect: Deny
-            Principal: "*"
-            Action: "s3:*"
-            Resource:
-              - !GetAtt DashboardBucket.Arn
-              - !Sub "${DashboardBucket.Arn}/*"
-            Condition:
-              Bool:
-                "aws:SecureTransport": "false"
+          - !If
+            - UseS3Website
+            - !Ref AWS::NoValue
+            - Sid: DenyInsecureTransport
+              Effect: Deny
+              Principal: "*"
+              Action: "s3:*"
+              Resource:
+                - !GetAtt DashboardBucket.Arn
+                - !Sub "${DashboardBucket.Arn}/*"
+              Condition:
+                Bool:
+                  "aws:SecureTransport": "false"
+          - !If
+            - UseS3Website
+            - Sid: PublicReadForWebsite
+              Effect: Allow
+              Principal: "*"
+              Action: s3:GetObject
+              Resource: !Sub "${DashboardBucket.Arn}/*"
+            - !Ref AWS::NoValue
           - !If
             - UseCloudFront
             - Sid: AllowCloudFrontServicePrincipalReadOnly
@@ -255,13 +283,13 @@ Resources:
       Handler: lambda_function.lambda_handler
       Role: !GetAtt SecurityScannerLambdaRole.Arn
       Timeout: 900
-      MemorySize: 512
+      MemorySize: 1024
       Code:
         S3Bucket: !Ref LambdaCodeBucket
         S3Key: !Sub "${LambdaCodeKeyPrefix}/security-lambda.zip"
       Environment:
         Variables:
-                    CONFIG_JSON: !Sub '{"region_workers":6,"organizations":[{"name":"${OrganizationName}","account":{"id":"${AWS::AccountId}","name":"${OrganizationName}"},"regions":[],"hipaa_in_scope":false,"output":{"bucket":"${DashboardBucketName}","prefix":"data/security/"}}]}'
+          CONFIG_JSON: !Sub '{"region_workers":6,"organizations":[{"name":"${OrganizationName}","account":{"id":"${AWS::AccountId}","name":"${OrganizationName}"},"regions":[],"hipaa_in_scope":false,"output":{"bucket":"${DashboardBucketName}","prefix":"data/security/"}}]}'
 
   SecurityScannerScheduleRule:
     Type: AWS::Events::Rule
@@ -476,6 +504,7 @@ Resources:
               - ce:List*
               - ce:Describe*
             Resource: "*"
+
   CostMeterFunction:
     Type: AWS::Lambda::Function
     Condition: UseCost
@@ -515,8 +544,8 @@ Resources:
       Action: "lambda:InvokeFunction"
       Principal: events.amazonaws.com
       SourceArn: !GetAtt CostMeterScheduleRule.Arn
-  
-#--------------------------------------------------------------------------------CloudFront
+
+  # ---------------------------------------------------------------- CloudFront
   DashboardOriginAccessControl:
     Type: AWS::CloudFront::OriginAccessControl
     Condition: UseCloudFront
@@ -566,7 +595,6 @@ Resources:
           GeoRestriction:
             RestrictionType: none
 
-
 Outputs:
   AccountId:
     Description: Account ID where AWS Insights is deployed.
@@ -593,8 +621,13 @@ Outputs:
     Condition: MakeBcmDataExportsPolicy
     Description: ARN of the IAM policy for BCM Data Exports and Cost Explorer access.
     Value: !Ref AwsInsightsBcmDataExportsPolicy
-  
+
   CloudFrontDomainName:
     Condition: UseCloudFront
     Description: HTTPS address of the AWS Insights dashboard.
     Value: !GetAtt DashboardDistribution.DomainName
+
+  DashboardWebsiteUrl:
+    Condition: UseS3Website
+    Description: Public website address (HTTP only).
+    Value: !GetAtt DashboardBucket.WebsiteURL

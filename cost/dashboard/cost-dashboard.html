@@ -46,6 +46,7 @@
     box-shadow: var(--shadow);
   }
   .brand-text h1{font-size:19px; font-weight:800; letter-spacing:-0.02em;}
+  .org-name { font-size: 12px; opacity: 0.7; margin-top: 2px; }
 
   .header-controls{display:flex; align-items:center; gap:10px;}
   .data-status{display:flex; align-items:center; gap:8px; font-family:var(--mono); font-size:11px;}
@@ -216,7 +217,9 @@
 <header>
   <div class="brand">
     <div class="logo">&gt;_</div>
-    <div class="brand-text"><h1>AWS Cost</h1></div>
+    <div class="brand-text"><h1>AWS Cost</h1>
+      <div class="org-name" id="orgName"></div>
+    </div>
   </div>
   <div class="header-controls">
     <a class="nav-link" href="index.html">Overview</a>
@@ -437,6 +440,7 @@ async function loadManifestAndSplits(){
   manifest = await mRes.json();
   RESOURCE_SPLITS = rRes.ok ? await rRes.json() : {};
   populateFilters();
+  document.getElementById('orgName').textContent = manifest.organization || '';
   if(manifest.source && manifest.source !== 'demo') document.title = 'AWS Cost Compliance';
 }
 
@@ -604,9 +608,11 @@ function renderStats(agg){
     factStats.push({lbl:'Credits applied', num:usd(-agg.creditsTotal), delta:'not deducted from the totals', dir:'flat'});
   }
   const compareStats = [];
-  if(agg.proratedBudget > 0){
+  if(agg.proratedBudget > 0 && agg.totalSpend > 0){
     compareStats.push({lbl:'vs. prorated budget', num:(agg.budgetDelta>=0?'+':'-')+usd(Math.abs(agg.budgetDelta)),
       delta:`${usd(agg.totalSpend)} vs ${usd(agg.proratedBudget)} budget for ${agg.numDays}d`, dir:agg.budgetDelta>=0?'up':'down'});
+  }else if(agg.proratedBudget > 0){
+    compareStats.push({lbl:'vs. prorated budget', num:'n/a', delta:'not enough data yet', dir:'flat'});
   }else{
     compareStats.push({lbl:'vs. prorated budget', num:'n/a', delta:'no monthly budget set', dir:'flat'});
   }

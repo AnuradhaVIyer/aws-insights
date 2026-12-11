@@ -114,7 +114,7 @@ The permissions the Lambdas use at run time are created by the stack. The securi
 
 ## End-to-end deployment
 
-CloudFormation provisions the dashboard bucket, optional cost export bucket, IAM execution roles, Lambda functions, and daily EventBridge schedules—but it does **not** create the Lambda artifact bucket or upload local files from disk. Follow this order:
+CloudFormation provisions the dashboard bucket, optional cost export bucket, IAM execution roles, Lambda functions, and daily EventBridge schedules—but it does **not** create the Lambda artifact bucket or upload local files from disk. Prefer a guided install? See *Scripted install* below. Else follow this order:
 
 ### 1. (Optional) Generate and validate demo files
 
@@ -182,9 +182,107 @@ If you prefer manual setup instead of CloudFormation, reference templates for th
    ```
 2. In the AWS Billing and Cost Management console (payer account), create a **FOCUS 1.2** Data Export pointing to `ExportBucketName` and `ExportPrefix` (see `cost/README.md`).
 
+## Scripted install
+
+The install and uninstall scripts are an alternative to deploying `shared/cloudformation/setup.yaml` by hand. They ask a few questions, show a summary, and wait for confirmation before creating or deleting anything. A one-click Launch Stack option is a pending addition (see Roadmap).
+
+The first release supports `us-east-1` only.
+
+### Before you start
+
+- AWS CLI v2, signed in to the account where AWS Insights will run
+- Python 3.9 or later (`python` on Windows, `python3` elsewhere)
+- A copy of this repository
+
+### Install
+
+Run the command from the repository root.
+
+Windows PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+```
+
+Bash (macOS, Linux, CloudShell, Git Bash):
+
+```bash
+bash scripts/install.sh
+```
+
+The script asks for:
+
+| Question | Default |
+|---|---|
+| Organization name | My Organization |
+| Monthly AWS budget in US dollars | 0 (no budget) |
+| Enable the security scan | Yes |
+| Enable the cost dashboard | Yes |
+| Create the daily cost Data Export (payer account only) | Yes |
+| Include idle-resource checks | No |
+| How to view the dashboards | CloudFront |
+| Use a temporary installer user | Yes |
+| Bucket naming | Account ID suffix |
+
+It then creates the artifacts bucket, packages and uploads the Lambda functions, deploys the stack, uploads the dashboard pages, and prints how to open them.
+
+### Viewing the dashboards
+
+| Option | Result |
+|---|---|
+| CloudFront (recommended) | HTTPS address. The bucket stays private. Allow 10 to 15 minutes for the first start. |
+| S3 static website | The dashboard bucket becomes publicly readable over HTTP. Anyone with the address can read all dashboard data, including security findings, the account ID and cost data. The script shows this warning and asks for typed confirmation. |
+| None | Nothing is created for viewing. The script prints the bucket name. |
+
+Anyone who has a CloudFront address can open the dashboards. Share it only with people who should see the data.
+
+### Temporary installer user
+
+By default the script creates an IAM user named `aws-insights-installer` with the minimum permissions in `shared/iam-policies/installer-policy.json`, runs the install as that user, and deletes the user, its access key and its policy when it finishes or fails. The account signing in must be allowed to create IAM users and policies. If it is not, the script offers to continue with the current login.
+
+The policy covers resources named with `aws-insights-` in the bucket name. If you use other bucket names or role names, answer No to the temporary user, or edit the policy first.
+
+### Bucket naming
+
+| Option | Names |
+|---|---|
+| Account ID suffix (default) | `aws-insights-dashboard-<ACCOUNT_ID>`, `aws-insights-export-<ACCOUNT_ID>`, `aws-insights-artifacts-<ACCOUNT_ID>` |
+| Organization prefix | `<org>-aws-insights-dashboard`, `<org>-aws-insights-export`, `<org>-aws-insights-artifacts` |
+
+The script checks each name before it starts. With an organization prefix, it offers to add the account ID if a name is taken.
+
+### Uninstall
+
+Windows PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\uninstall.ps1
+```
+
+Bash:
+
+```bash
+bash scripts/uninstall.sh
+```
+
+The script deletes the stack, then removes only what you confirm:
+
+- The dashboard and export buckets hold your data and are kept by default. Deleting one requires a yes and typing the bucket name.
+- The artifacts bucket (Lambda code only) is deleted by default.
+- The Lambda log groups are deleted by default.
+- A Data Export created manually in Billing and Cost Management is not removed.
+
+### Files
+
+| File | Purpose |
+|---|---|
+| `scripts/install.ps1`, `scripts/install.sh` | Guided install |
+| `scripts/uninstall.ps1`, `scripts/uninstall.sh` | Guided uninstall |
+| `shared/iam-policies/installer-policy.json` | Permissions for the temporary installer user |
+
 ## Configuration
 
-Deployment settings (account IDs, bucket names, budgets, tag keys) are not stored in this repository. Each Lambda reads them from its `CONFIG_JSON` environment variable (populated via `LambdaConfigJson` in CloudFormation or local `config.json` during testing). Keep a private backup of each configuration outside Git; local `config.json` files are ignored by `.gitignore`.
+Deployment settings (account IDs, bucket names, budgets, tag keys) are not stored in this repository. Each Lambda reads them from its `CONFIG_JSON` environment variable (built by CloudFormation from OrganizationName and MonthlyBudget, or from a local config.json during testing). Keep a private backup of each configuration outside Git; local `config.json` files are ignored by `.gitignore`.
 
 ## Release routine
 
@@ -201,16 +299,23 @@ Single-account test procedures are in `docs/`: `SOP-COST-001-single-account-test
 
 ## Roadmap
 
+## Roadmap
+
 Planned, in no fixed order:
 
+- One-click install through a Launch Stack button, with the scripted install as the second route. The first release supports `us-east-1` only.
+- Tested guided install and uninstall scripts, with durations recorded from real-account runs.
 - Reliability pillar, followed by Operational Excellence, Performance Efficiency and Sustainability, where practical, verifiable checks exist.
+- Check definitions (title, severity, framework tags, fix steps and cost label) moved out of the Lambda into a shared file that contributors can edit. The Lambda continues to run every check and write `summary.json`.
+- Tag keys as a stack parameter, so tag coverage can be configured at deployment.
+- Cost page: show "not enough data" instead of a negative figure for the prorated-budget comparison when there is no spend, and use one wording for very small forecasts.
 - Graceful stop for long security scans, so partial results are still written.
 - Verification of the CIS, HIPAA and SOC 2 mappings against current framework wording.
 - A custom least-privilege policy to replace the AWS-managed `SecurityAudit` policy.
-- Guided deploy and uninstall scripts (PowerShell first, then bash).
-- Account-based bucket names and options for reusing existing buckets.
+- Options for reusing existing buckets when reinstalling.
 - Multi-account scanning.
 - An AWS Budgets fallback for accounts without a Data Export.
+- Lower memory use for large accounts: keep a running count and only the first 25 resources per check during a scan, instead of collecting every finding first.
 
 ## Contributing, security and licence
 
