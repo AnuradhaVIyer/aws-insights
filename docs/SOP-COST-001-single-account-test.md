@@ -1,23 +1,24 @@
-# SOP-COST-001: Single-Account Test of the AWS Cost Compliance Data Builder
+<!-- docs/SOP-COST-001-single-account-test.md -->
+# SOP-COST-001: Single-Account Test of the Cost Data Builder
 
 | Field | Value |
-| ----- | ----- |
+|---|---|
 | Document ID | SOP-COST-001 |
-| Version | 1.1 |
-| Date | 06 October 2026 |
+| Version | 1.2 |
+| Date | 10 December 2026 |
 | Owner | Anuradha Iyer |
-| Applies to | `cost/lambda/lambda_function.py` and `cost/dashboard/cost-dashboard.html` in the `aws-insights` repository (schema 1.0) |
+| Applies to | `cost/lambda/lambda_function.py`, `cost/dashboard/cost-dashboard.html` and `shared/cloudformation/setup.yaml` in the `aws-insights` repository (schema 1.0) |
 
 ## 1. Purpose
 
-Verify end to end, in a single AWS account, that the Lambda reads a FOCUS 1.0 Data Export from S3, writes the JSON files for the dashboard, handles repeated runs, detects idle resources when enabled, and that the dashboard displays the result.
+Verify end to end, in a single AWS account, that the stack installs from `setup.yaml`, that the Lambda reads a FOCUS Data Export from S3, writes the JSON files for the dashboard, reads the credit balance, handles repeated runs, detects idle resources, and that the dashboard displays the result.
 
 ## 2. Scope
 
-The Lambda runs directly in the target AWS account using its execution role and reads/writes S3 buckets in that account.
+The Lambda runs directly in the target AWS account using its execution role, reads the export bucket and writes to the dashboard bucket in that account. The first release supports `us-east-1` only. The security pillar is turned off for this test.
 
 | Part | Data | When |
-| ----- | ----- | ----- |
+|---|---|---|
 | A | Synthetic FOCUS export generated locally | Immediately |
 | B | Real Data Export from the account | After the first export delivery, up to 24 hours |
 
@@ -26,307 +27,399 @@ Part A must pass before Part B is started.
 ## 3. Prerequisites
 
 | Item | Requirement |
-| ----- | ----- |
-| AWS account | A non-production account, or a payer account for Part B |
-| Permissions | Administrator access, or rights to manage IAM, Lambda, S3, EC2, CloudWatch Logs, and Billing and Cost Management |
-| Tools | AWS CLI v2, Python 3.12, and a Bash shell (WSL2 or CloudShell) |
-| Files | The `aws-insights` repository. Run commands from the `cost/lambda` folder unless noted otherwise. |
-| Estimated time | 45 minutes for Part A, 30 minutes for Part B |
-| Estimated cost | Under USD 1. Test resources in Section 7 are deleted within the hour. |
+|---|---|
+| AWS account | A non-production account, or an account with no existing AWS Insights stack, because the role and function names are fixed. Part B needs a payer (management) account or a standalone account. |
+| Permissions | Administrator access, or rights to do the following in `us-east-1`: create, update and delete CloudFormation stacks (with `CAPABILITY_NAMED_IAM`); create S3 buckets and bucket policies and upload objects; create IAM roles and policies, attach policies and pass the role to Lambda; create Lambda functions and invoke them; create EventBridge rules and targets; read and delete CloudWatch Logs groups; create and delete an EC2 volume and an Elastic IP (Section 7); create Billing and Cost Management Data Exports and read Cost Explorer (Part B) |
+| Billing access | For Part B, if an IAM user or role opens Billing and Cost Management, the root user must first turn on "IAM user and role access to Billing information" in the account settings |
+| Tools | AWS CLI v2 (configured with `aws configure`), Python 3.9 or later with `pip`, Git, and Windows PowerShell or a Bash shell (including CloudShell) |
+| Files | The `aws-insights` repository. Run commands from the repository root unless noted otherwise. |
+| Estimated time | 45 minutes for Part A, 30 minutes for Part B (plus the wait for the first export) |
+| Estimated cost | Under USD 1. The test resources are deleted in Section 11. |
 
 ## 4. Resources created
 
 | Resource | Name |
-| ----- | ----- |
-| Export bucket | `costmeter-export-test-<ACCOUNT_ID>` |
-| Dashboard bucket | `costmeter-dash-test-<ACCOUNT_ID>` |
+|---|---|
+| CloudFormation stack | `aws-insights-cost-test` |
+| Lambda artifacts bucket | `aws-insights-artifacts-<ACCOUNT_ID>` |
+| Dashboard bucket | `aws-insights-cost-test-<ACCOUNT_ID>` |
+| Export bucket | `aws-insights-export-<ACCOUNT_ID>` |
 | IAM role (Lambda execution) | `CostMeterLambdaRole` |
-| Lambda function | `CostMeterBuilder` |
+| Lambda function | `aws-insights-cost-lambda` |
+| Daily schedule | `aws-insights-cost-lambda-schedule` |
 | Data Export (Part B) | `focus-daily` |
+| Test resources | One EBS volume and one Elastic IP, created in Section 7 and removed in the same section |
 
 ## 5. Part A: Procedure with synthetic data
 
+The commands below are for Windows PowerShell. Bash and CloudShell equivalents are in Section 5.12.
+
 ### 5.1 Set variables
 
-```bash
-export REGION=ap-south-1
-export ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-export EXPORT_BUCKET=costmeter-export-test-$ACCOUNT_ID
-export DASH_BUCKET=costmeter-dash-test-$ACCOUNT_ID
-echo $ACCOUNT_ID $EXPORT_BUCKET $DASH_BUCKET
+```powershell
+$REGION = "us-east-1"
+$ACCOUNT_ID = aws sts get-caller-identity --query Account --output text
+$ARTIFACTS = "aws-insights-artifacts-$ACCOUNT_ID"
+$DASH = "aws-insights-cost-test-$ACCOUNT_ID"
+$EXPORT = "aws-insights-export-$ACCOUNT_ID"
+$STACK = "aws-insights-cost-test"
+$COMMON = @("OrganizationName=Test-Account", "DashboardBucketName=$DASH", "ExportBucketName=$EXPORT", "CreateExportBucket=true", "EnableIdleScan=true", "LambdaCodeBucket=$ARTIFACTS", "LambdaCodeKeyPrefix=aws-insights", "EnableSecurity=false", "EnableCost=true")
+echo $ACCOUNT_ID $ARTIFACTS $DASH $EXPORT
 ```
 
-### 5.2 Create the buckets
+### 5.2 Create the artifacts bucket and package the Lambda
 
-```bash
-for B in $EXPORT_BUCKET $DASH_BUCKET; do
-  aws s3api create-bucket --bucket $B --region $REGION \
-    --create-bucket-configuration LocationConstraint=$REGION
-  aws s3api put-public-access-block --bucket $B \
-    --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
-done
+```powershell
+aws s3 mb s3://$ARTIFACTS --region $REGION
+python scripts\package_lambdas.py
 ```
 
-For `us-east-1`, omit the `--create-bucket-configuration` option.
+Expected: `dist\cost-lambda.zip` is created at about 18 MB, and the output states the `boto3` version that was bundled. The cost package bundles the latest `boto3`, because the credits call is newer than the `boto3` in the Lambda runtime.
 
-### 5.3 Create the Lambda execution role
+### 5.3 Upload the cost package
 
-Grant CloudWatch Logs permissions, read access to the export bucket, read/write access to the dashboard bucket, and read-only EC2 inspection permissions for idle resource checks.
+Upload the package before the stack is created. Stack creation fails if the zip is missing.
 
-```bash
-cat > lambda-trust.json <<EOF
-{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}
-EOF
-
-aws iam create-role --role-name CostMeterLambdaRole \
-  --assume-role-policy-document file://lambda-trust.json
-
-cat > lambda-policy.json <<EOF
-{"Version":"2012-10-17","Statement":[
-  {"Effect":"Allow","Action":["logs:CreateLogGroup","logs:CreateLogStream","logs:PutLogEvents"],"Resource":"*"},
-  {"Effect":"Allow","Action":"s3:GetObject","Resource":"arn:aws:s3:::$EXPORT_BUCKET/*"},
-  {"Effect":"Allow","Action":"s3:ListBucket","Resource":"arn:aws:s3:::$EXPORT_BUCKET"},
-  {"Effect":"Allow","Action":["s3:GetObject","s3:PutObject"],"Resource":"arn:aws:s3:::$DASH_BUCKET/*"},
-  {"Effect":"Allow","Action":"s3:ListBucket","Resource":"arn:aws:s3:::$DASH_BUCKET"},
-  {"Effect":"Allow","Action":["ec2:DescribeVolumes","ec2:DescribeAddresses","ec2:DescribeRegions"],"Resource":"*"}
-]}
-EOF
-
-aws iam put-role-policy --role-name CostMeterLambdaRole \
-  --policy-name CostMeterAccess --policy-document file://lambda-policy.json
+```powershell
+aws s3 cp dist\cost-lambda.zip s3://$ARTIFACTS/aws-insights/cost-lambda.zip
 ```
 
-Wait 15 seconds for the role to propagate before creating the Lambda function.
+### 5.4 Deploy the stack
 
-### 5.4 Generate and upload the synthetic export
+```powershell
+aws cloudformation deploy `
+  --template-file shared\cloudformation\setup.yaml `
+  --stack-name $STACK `
+  --capabilities CAPABILITY_NAMED_IAM `
+  --region $REGION `
+  --parameter-overrides $COMMON MonthlyBudget=12000 ExportPrefix=cost-exports CreateCostExport=false
+```
 
-```bash
-python3 ../tools/make_sample_focus_export.py --out sample-export
-aws s3 sync sample-export/cost-exports s3://$EXPORT_BUCKET/cost-exports
-aws s3 ls s3://$EXPORT_BUCKET/cost-exports/focus-daily/data/
+Expected: the command ends with "Successfully created/updated stack". The stack creates the dashboard bucket, the export bucket, the role, the function and the daily schedule.
+
+### 5.5 Generate and upload the synthetic export
+
+```powershell
+python cost\tools\make_sample_focus_export.py --out sample-export
+aws s3 sync sample-export\cost-exports s3://$EXPORT/cost-exports
+aws s3 ls s3://$EXPORT/cost-exports/focus-daily/data/
 ```
 
 Expected: two `BILLING_PERIOD=YYYY-MM/` folders, for the previous and the current month.
 
-### 5.5 Prepare the configuration (`CONFIG_JSON`)
+### 5.6 Upload the pages
 
-Keep `config.json` local (covered by `.gitignore`) and pass it via the `CONFIG_JSON` environment variable:
-
-```bash
-cat > config.json <<EOF
-{
-  "name": "Test Account",
-  "budget_monthly": 12000,
-  "tag_keys": ["env", "cost-center"],
-  "export": { "bucket": "$EXPORT_BUCKET", "prefix": "cost-exports", "name": "focus-daily" },
-  "output": { "bucket": "$DASH_BUCKET", "prefix": "data/cost/" },
-  "idle_scan": { "regions": ["$REGION", "us-east-1"] }
-}
-EOF
-export CONFIG_JSON=$(jq -c . config.json)
-```
-
-### 5.6 Package and create the Lambda function
-
-```bash
-python3 -m zipfile -c function.zip lambda_function.py
-
-aws lambda create-function --function-name CostMeterBuilder \
-  --runtime python3.12 --handler lambda_function.lambda_handler \
-  --role arn:aws:iam::$ACCOUNT_ID:role/CostMeterLambdaRole \
-  --zip-file fileb://function.zip --timeout 900 --memory-size 1024 \
-  --environment "Variables={CONFIG_JSON=$CONFIG_JSON}" \
-  --region $REGION
+```powershell
+aws s3 cp cost\dashboard\cost-dashboard.html s3://$DASH/cost-dashboard.html
+aws s3 cp overview\index.html s3://$DASH/index.html
 ```
 
 ### 5.7 Run the function
 
-```bash
-aws lambda invoke --function-name CostMeterBuilder --region $REGION \
-  --cli-binary-format raw-in-base64-out --payload '{}' out.json
-cat out.json
-aws logs tail /aws/lambda/CostMeterBuilder --since 15m --region $REGION
+```powershell
+aws lambda invoke --function-name aws-insights-cost-lambda --region $REGION `
+  --cli-read-timeout 0 --cli-binary-format raw-in-base64-out --payload "{}" cost-out.json
+Get-Content cost-out.json
+aws logs tail /aws/lambda/aws-insights-cost-lambda --since 15m --region $REGION
 ```
 
-Expected output: a summary payload with `months_written` for both periods, a `last_available_date`, and an `idle_resources` count. No `error` key.
+Expected: a summary payload with `months_written` for both periods, a `last_available_date` and an `idle_resources` count, without an `error` key. Record the `Duration` and `Max Memory Used` values from the `REPORT` line of the log.
+
+Reference result: 0.5 to 1.5 seconds and 90 MB used of 512 MB, for a small real export with the idle scan off (9 December 2026).
 
 ### 5.8 Verify the output files
 
-```bash
-aws s3 ls s3://$DASH_BUCKET/data/cost/
+```powershell
+aws s3 ls s3://$DASH/data/cost/
 ```
 
-Expected: `summary.json`, `manifest.json`, `resource-splits.json`, `idle-resources.json`, and one `cost-data-YYYY-MM.json` per period.
+Expected: `summary.json`, `manifest.json`, `resource-splits.json`, `idle-resources.json`, `credits.json` and one `cost-data-YYYY-MM.json` per period.
 
-### 5.9 View the dashboard locally
+### 5.9 View the pages locally
 
-```bash
-mkdir -p preview && cd preview
-cp ../../dashboard/cost-dashboard.html .
-aws s3 sync s3://$DASH_BUCKET/data ./data
-python3 -m http.server 8000
+```powershell
+mkdir preview
+copy cost\dashboard\cost-dashboard.html preview\
+copy overview\index.html preview\
+aws s3 sync s3://$DASH/data preview\data
+cd preview
+python -m http.server 8000
 ```
 
-Open `http://localhost:8000/cost-dashboard.html`. Do not open the file directly from disk. Return to `cost/lambda` (`cd ..`) when finished in `preview`.
+Open `http://localhost:8000/index.html` and `http://localhost:8000/cost-dashboard.html`. Do not open the files directly from disk. Press Ctrl+C to stop the server and run `cd ..` to return to the repository root.
 
-### 5.10 Repeat run
+### 5.10 Turn on tag keys (optional)
+
+The stack configuration has no tag keys, so the tag filter and the tag coverage part of the score are absent until tag keys are added. To test tags, write a configuration that includes them and apply it to the function:
+
+```powershell
+python -c "import json;c={'name':'Test-Account','export':{'bucket':'$EXPORT','prefix':'cost-exports','name':'focus-daily'},'output':{'bucket':'$DASH','prefix':'data/cost/'},'budget_monthly':12000,'tag_keys':['env','cost-center'],'idle_scan':{'regions':[]}};json.dump({'Variables':{'CONFIG_JSON':json.dumps(c)}},open('env.json','w'))"
+aws lambda update-function-configuration --function-name aws-insights-cost-lambda --environment file://env.json --region $REGION
+```
+
+Run step 5.7 again and refresh the preview data. A later stack update restores the stack configuration and removes the tag keys.
+
+### 5.11 Repeat run
 
 Run step 5.7 again. Expected: the same result with no errors, and no duplicated or changed totals in the dashboard.
 
+### 5.12 Bash and CloudShell commands
+
+These commands replace the PowerShell commands in steps 5.1 to 5.11, Section 7, Part B and Section 11. In CloudShell, the AWS CLI is already installed. Clone the repository first (`git clone https://github.com/AnuradhaVIyer/aws-insights.git`), change into it, and confirm Python is 3.9 or later with `python3 --version`.
+
+**Variables (5.1)**
+
+```bash
+export REGION=us-east-1
+export ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+export ARTIFACTS=aws-insights-artifacts-$ACCOUNT_ID
+export DASH=aws-insights-cost-test-$ACCOUNT_ID
+export EXPORT=aws-insights-export-$ACCOUNT_ID
+export STACK=aws-insights-cost-test
+COMMON=("OrganizationName=Test-Account" "DashboardBucketName=$DASH" "ExportBucketName=$EXPORT" "CreateExportBucket=true" "EnableIdleScan=true" "LambdaCodeBucket=$ARTIFACTS" "LambdaCodeKeyPrefix=aws-insights" "EnableSecurity=false" "EnableCost=true")
+echo $ACCOUNT_ID $ARTIFACTS $DASH $EXPORT
+```
+
+**Package, upload and deploy (5.2 to 5.4)**
+
+```bash
+aws s3 mb s3://$ARTIFACTS --region $REGION
+python3 scripts/package_lambdas.py
+aws s3 cp dist/cost-lambda.zip s3://$ARTIFACTS/aws-insights/cost-lambda.zip
+aws cloudformation deploy \
+  --template-file shared/cloudformation/setup.yaml \
+  --stack-name $STACK \
+  --capabilities CAPABILITY_NAMED_IAM \
+  --region $REGION \
+  --parameter-overrides "${COMMON[@]}" MonthlyBudget=12000 ExportPrefix=cost-exports CreateCostExport=false
+```
+
+**Synthetic export and pages (5.5 and 5.6)**
+
+```bash
+python3 cost/tools/make_sample_focus_export.py --out sample-export
+aws s3 sync sample-export/cost-exports s3://$EXPORT/cost-exports
+aws s3 ls s3://$EXPORT/cost-exports/focus-daily/data/
+aws s3 cp cost/dashboard/cost-dashboard.html s3://$DASH/cost-dashboard.html
+aws s3 cp overview/index.html s3://$DASH/index.html
+```
+
+**Run and verify (5.7 and 5.8)**
+
+```bash
+aws lambda invoke --function-name aws-insights-cost-lambda --region $REGION \
+  --cli-read-timeout 0 --cli-binary-format raw-in-base64-out --payload '{}' cost-out.json
+cat cost-out.json
+aws logs tail /aws/lambda/aws-insights-cost-lambda --since 15m --region $REGION
+aws s3 ls s3://$DASH/data/cost/
+```
+
+**View the pages locally (5.9)**
+
+```bash
+mkdir -p preview
+cp cost/dashboard/cost-dashboard.html overview/index.html preview/
+aws s3 sync s3://$DASH/data preview/data
+cd preview && python3 -m http.server 8000
+```
+
+A browser cannot reach `localhost` inside CloudShell. In CloudShell, run the preview on a local computer instead, or deploy with `EnableCloudFront=true` and open the CloudFront address from the stack outputs.
+
+**Tag keys (5.10)**
+
+```bash
+python3 -c "import json;c={'name':'Test-Account','export':{'bucket':'$EXPORT','prefix':'cost-exports','name':'focus-daily'},'output':{'bucket':'$DASH','prefix':'data/cost/'},'budget_monthly':12000,'tag_keys':['env','cost-center'],'idle_scan':{'regions':[]}};json.dump({'Variables':{'CONFIG_JSON':json.dumps(c)}},open('env.json','w'))"
+aws lambda update-function-configuration --function-name aws-insights-cost-lambda --environment file://env.json --region $REGION
+```
+
+**Idle resource test (Section 7)**
+
+```bash
+VOL=$(aws ec2 create-volume --availability-zone ${REGION}a --size 1 --volume-type gp3 --query VolumeId --output text --region $REGION)
+EIP=$(aws ec2 allocate-address --domain vpc --query AllocationId --output text --region $REGION)
+echo $VOL $EIP
+aws ec2 delete-volume --volume-id $VOL --region $REGION
+aws ec2 release-address --allocation-id $EIP --region $REGION
+```
+
+Run the delete and release commands only at the point stated in Section 7.
+
+**Part B (Section 8)**
+
+```bash
+aws s3 rm s3://$DASH/data/cost/ --recursive
+aws cloudformation deploy \
+  --template-file shared/cloudformation/setup.yaml \
+  --stack-name $STACK \
+  --capabilities CAPABILITY_NAMED_IAM \
+  --region $REGION \
+  --parameter-overrides "${COMMON[@]}" MonthlyBudget=100 ExportPrefix=real-export CreateCostExport=true
+aws s3 ls s3://$EXPORT/real-export/focus-daily/data/ --recursive
+```
+
+**Cleanup (Section 11)**
+
+```bash
+aws cloudformation delete-stack --stack-name $STACK --region $REGION
+aws cloudformation wait stack-delete-complete --stack-name $STACK --region $REGION
+aws s3 rm s3://$DASH --recursive
+aws s3api delete-bucket --bucket $DASH --region $REGION
+aws s3 rm s3://$EXPORT --recursive
+aws s3api delete-bucket --bucket $EXPORT --region $REGION
+aws s3 rm s3://$ARTIFACTS --recursive
+aws s3api delete-bucket --bucket $ARTIFACTS --region $REGION
+aws logs delete-log-group --log-group-name /aws/lambda/aws-insights-cost-lambda --region $REGION
+rm -rf preview sample-export dist cost-out.json env.json
+```
+
 ## 6. Part A verification checklist
 
-| \# | Check | Expected result |
-| ----- | ----- | ----- |
+| # | Check | Expected result |
+|---|---|---|
 | 1 | Source pill | Shows "live · FOCUS" |
 | 2 | "As of" date | Yesterday's date (the current day is excluded) |
-| 3 | Region filter | Lists `ap-south-1`, `eu-central-1`, `us-east-1` |
-| 4 | Tag filter | Lists `env` and `cost-center` values, including `(untagged)` |
-| 5 | Service cards | Eight services with amounts that include cents |
-| 6 | Service drill-down | Region, env, and cost-center rows add up to the card amount |
+| 3 | Region filter | Lists `ap-south-1`, `eu-central-1` and `us-east-1` |
+| 4 | Tag filter | After step 5.10: lists `env` and `cost-center` values, including `(untagged)`. Before step 5.10: no tag values are listed. |
+| 5 | Service cards | Eight services, with amounts that include cents |
+| 6 | Service drill-down | Region, env and cost-center rows add up to the card amount |
 | 7 | Resource split | Expanding a region or tag row shows usage-based splits |
-| 8 | Region and tag filters together | Totals fall when both are applied |
+| 8 | Region and tag filters together | After step 5.10: totals fall when both are applied |
 | 9 | Month-end forecast | Both methods show a value |
-| 10 | Budget meter | Shows spend against the prorated 12,000 budget |
-| 11 | Idle resources panel | Empty or lists items detected in Section 7 |
-| 12 | Repeat run | Identical figures after the second invocation |
+| 10 | Budget meter | Shows spend against the budget prorated by each month's actual days |
+| 11 | Small amounts | Amounts under USD 1 show cents, and no amount displays as `$-0` |
+| 12 | Overview Cost card | Shows a score. The breakdown lists Budget pace and Idle waste, and Tag coverage after step 5.10. |
+| 13 | Overview Security card | Shows "Not enabled" |
+| 14 | Idle resources panel | Empty, or lists the items created in Section 7 |
+| 15 | Repeat run | Identical figures after the second invocation |
+| 16 | Run duration | Recorded from the log |
 
 ## 7. Idle resource detection test
 
-```bash
-VOL=$(aws ec2 create-volume --availability-zone ${REGION}a --size 1 --volume-type gp3 \
-  --query VolumeId --output text --region $REGION)
-EIP=$(aws ec2 allocate-address --domain vpc --query AllocationId --output text --region $REGION)
+Create one unattached volume and one unassociated Elastic IP, then scan again.
+
+```powershell
+$VOL = aws ec2 create-volume --availability-zone "${REGION}a" --size 1 --volume-type gp3 --query VolumeId --output text --region $REGION
+$EIP = aws ec2 allocate-address --domain vpc --query AllocationId --output text --region $REGION
 echo $VOL $EIP
 ```
 
-Run step 5.7 and refresh the preview data (`aws s3 sync s3://$DASH_BUCKET/data ./data`, then reload the page).
+Run step 5.7, refresh the preview data (`aws s3 sync s3://$DASH/data preview\data`) and reload the page.
 
 | Check | Expected result |
-| ----- | ----- |
-| Idle resources panel | Lists the volume (EBS Volume) and the address (Elastic IP) with monthly cost estimates |
+|---|---|
+| Idle resources panel | Lists the volume (EBS Volume) and the address (Elastic IP) with monthly cost estimates of about USD 0.08 and USD 3.60 |
 | Detail text | "first detected today" for the volume |
+| Overview Cost card | Idle waste appears in the score breakdown |
 
-Remove the test resources, run the function again, refresh, and confirm that both items no longer appear.
+Remove the test resources, run step 5.7 again, refresh, and confirm that both items no longer appear.
 
-```bash
+```powershell
 aws ec2 delete-volume --volume-id $VOL --region $REGION
 aws ec2 release-address --allocation-id $EIP --region $REGION
 ```
 
 ## 8. Part B: Procedure with the real export
 
-### 8.1 Create the Data Export
+### 8.1 Clear the synthetic output
 
-In the console, switch to the `us-east-1` region and open Billing and Cost Management, then Data Exports. Create a standard export:
+```powershell
+aws s3 rm s3://$DASH/data/cost/ --recursive
+```
 
-| Setting | Value |
-| ----- | ----- |
-| Name | `focus-daily` |
-| Table | FOCUS 1.0 with AWS columns |
-| Time granularity | Daily |
-| Format and compression | Text or CSV, GZIP |
-| File versioning | Overwrite existing data export file |
-| S3 bucket | `costmeter-export-test-<ACCOUNT_ID>` |
-| S3 path prefix | `real-export` |
+### 8.2 Create the real Data Export through the stack
 
-Apply the bucket policy from `shared/iam-policies/data-exports-bucket-policy.json` (or `shared/cloudformation/setup.yaml`) as needed.
+Update the stack so that it creates a daily FOCUS 1.2 Data Export into the export bucket under the prefix `real-export`. Run this in the payer (management) account or a standalone account.
 
-### 8.2 Activate cost allocation tags
+```powershell
+aws cloudformation deploy `
+  --template-file shared\cloudformation\setup.yaml `
+  --stack-name $STACK `
+  --capabilities CAPABILITY_NAMED_IAM `
+  --region $REGION `
+  --parameter-overrides $COMMON MonthlyBudget=100 ExportPrefix=real-export CreateCostExport=true
+```
 
-In Billing and Cost Management, open Cost allocation tags and activate the tag keys to be shown, for example `env`. Tags appear in exports only after activation and only for usage after that point.
+Set `MonthlyBudget` to a value suited to the account.
 
 ### 8.3 Wait for the first delivery
 
 Check for files, normally within 24 hours:
 
-```bash
-aws s3 ls s3://$EXPORT_BUCKET/real-export/focus-daily/data/ --recursive
+```powershell
+aws s3 ls s3://$EXPORT/real-export/focus-daily/data/ --recursive
 ```
 
-### 8.4 Point the function at the real export
+### 8.4 Run the function and view the result
 
-Update `CONFIG_JSON` so output goes to `data/cost-real/` without overwriting the synthetic test files:
+Run step 5.7, then view the pages as in step 5.9 (clear `preview\data` first and sync again).
 
-```bash
-cat > config.json <<EOF
-{
-  "name": "Test Account (real data)",
-  "budget_monthly": 100,
-  "tag_keys": ["env"],
-  "export": { "bucket": "$EXPORT_BUCKET", "prefix": "real-export", "name": "focus-daily" },
-  "output": { "bucket": "$DASH_BUCKET", "prefix": "data/cost-real/" }
-}
-EOF
-export CONFIG_JSON=$(jq -c . config.json)
-aws lambda update-function-configuration --function-name CostMeterBuilder \
-  --environment "Variables={CONFIG_JSON=$CONFIG_JSON}" \
-  --region $REGION
-aws lambda invoke --function-name CostMeterBuilder --region $REGION \
-  --cli-binary-format raw-in-base64-out --payload '{}' out.json && cat out.json
-```
+### 8.5 Reconcile with Cost Explorer and Billing
 
-Set `budget_monthly` to a value suited to the account. View the result with the same method as step 5.9, using the `data/cost-real/` folder:
-
-```bash
-rm -rf preview/data/cost && aws s3 sync s3://$DASH_BUCKET/data/cost-real preview/data/cost
-cd preview && python3 -m http.server 8000
-```
-
-### 8.5 Reconcile with Cost Explorer
-
-In Cost Explorer, select the same date range, daily granularity, and group by Service. Compare the monthly total with the dashboard.
+In Cost Explorer, select the same date range, daily granularity, and group by Service. In Billing and Cost Management, open Credits.
 
 | Check | Expected result |
-| ----- | ----- |
+|---|---|
 | Month total | Within 1 percent of Cost Explorer after matching charge types |
 | Service ranking | Same top services |
-| Tag filter | Totals for the activated tag match Cost Explorer filtered by that tag |
+| Credits card | Balance and next expiry match the Credits page. The estimated run-out shows "Not enough data" until about three daily snapshots exist. |
+| Account with no spend | The Overview Cost card shows "No score" with "Not enough data yet", and the cost page shows USD 0 |
+| Tag filter (optional) | After activating cost allocation tags in Billing and Cost Management and repeating step 5.10 with the prefix `real-export`, totals for the tag match Cost Explorer filtered by that tag |
 
-Differences usually come from tax, credits, refunds, and support charges. Cost Explorer's default view may exclude some of these. Use `exclude_charge_categories` to match the view being compared.
+Differences usually come from tax, credits, refunds and support charges, which Cost Explorer's default view may handle differently. Compare like with like.
 
 ## 9. Acceptance criteria
 
 The test passes when all of the following are true:
 
-1. Part A checks 1 to 12 pass.
-2. Section 7 shows both test resources, and they disappear after removal.
-3. Part B totals reconcile within 1 percent.
-4. No run ends with an unhandled error in CloudWatch Logs.
-5. A run for two months of data completes in under 3 minutes.
+1. The stack deploys without errors (step 5.4).
+2. Part A checks 1 to 16 pass.
+3. Section 7 shows both test resources, and they disappear after removal.
+4. Part B totals reconcile within 1 percent, and the credits card matches the Credits page.
+5. No run ends with an unhandled error in CloudWatch Logs.
+6. A run for two months of data completes in under 3 minutes.
 
 ## 10. Troubleshooting
 
 | Symptom | Likely cause | Action |
-| ----- | ----- | ----- |
-| `No BILLING_PERIOD folders found` | Wrong `prefix` or `name`, or the export has not delivered yet | List the bucket and compare the path with the configuration |
-| `Not a FOCUS export, missing columns` | Wrong table selected in the export | Recreate the export with FOCUS 1.0 with AWS columns |
-| Lambda returns `AccessDenied` on S3 | Missing bucket permissions | Check the policy in step 5.3, including `s3:ListBucket` on each bucket |
+|---|---|---|
+| Stack creation fails because a role or function already exists | Another AWS Insights stack is in the account, and the names are fixed | Delete the other stack, use another account, or change `CostLambdaRoleName` |
+| Stack creation fails with an S3 error for the zip | The zip is missing or the bucket is in a different region | Repeat step 5.3 and confirm the artifacts bucket is in `us-east-1` |
+| Stack creation fails with `AccessDenied` | The deploying user lacks a permission listed in Section 3 | Add the missing permission, or deploy with an administrator user, then repeat step 5.4 |
+| `No BILLING_PERIOD folders found` | Wrong `ExportPrefix` or export name, or the export has not delivered yet | List the export bucket and compare the path with the stack parameters |
+| `Not a FOCUS export, missing columns` | Wrong table selected in the export | Recreate the export from the stack with `CreateCostExport=true` |
+| Lambda returns `AccessDenied` on S3 | Bucket permissions missing from the role | Confirm the stack completed and `CostMeterLambdaRole` has the export read and dashboard write policy |
+| Log shows `Credits not read` with `AttributeError ... get_credits` | The package uses an older `boto3` | Repackage with `scripts/package_lambdas.py`, upload the zip and update the function |
+| Log shows `Credits not read` with `AccessDeniedException` | The deployed role does not have `billing:GetCredits` | Update the stack from the current `setup.yaml` |
+| Cost page shows USD 0 for every day | The export contains no cost rows yet, or the account has no spend | Download the export file and sum `BilledCost`. A zero total is correct for an account with no spend. |
 | Dashboard shows "Couldn't load data" | Opened from disk, or `data/` not beside the page | Serve over HTTP and check the folder layout |
-| Tag filter shows only `(untagged)` | Tags not activated, or `tag_keys` do not match | Activate the tags and compare key spelling |
-| Totals differ from Cost Explorer | Tax, credits, refunds | Use `exclude_charge_categories` and compare like with like |
-| `ModuleNotFoundError: pyarrow` | Parquet export without the layer | Add the `AWSSDKPandas-Python312` layer, or switch the export to CSV |
-| Lambda times out | Very large export | Increase memory, or lower `max_months` |
-| Idle panel always empty | `idle_scan` omitted or insufficient read permissions | Check `idle_scan` in `CONFIG_JSON` and verify EC2 read permissions on `CostMeterLambdaRole` |
+| Tag filter missing or shows only `(untagged)` | No tag keys in the configuration, tags not activated, or key spelling differs | Apply step 5.10, activate the tags in Billing and Cost Management, and compare key spelling |
+| Totals differ from Cost Explorer | Tax, credits, refunds, support charges | Compare like with like using charge types |
+| Idle panel always empty | `EnableIdleScan` is false, or the scan timed out | Redeploy with `EnableIdleScan=true`, and check the log for a timeout |
+| Lambda times out | Very large export or many regions | Increase `Timeout` and `MemorySize` for `CostMeterFunction` in `setup.yaml` and update the stack |
 
 ## 11. Cleanup
 
-```bash
-aws lambda delete-function --function-name CostMeterBuilder --region $REGION
-aws logs delete-log-group --log-group-name /aws/lambda/CostMeterBuilder --region $REGION
-aws iam delete-role-policy --role-name CostMeterLambdaRole --policy-name CostMeterAccess
-aws iam delete-role --role-name CostMeterLambdaRole
-aws s3 rm s3://$EXPORT_BUCKET --recursive
-aws s3 rm s3://$DASH_BUCKET --recursive
-aws s3api delete-bucket --bucket $EXPORT_BUCKET --region $REGION
-aws s3api delete-bucket --bucket $DASH_BUCKET --region $REGION
-rm -rf preview sample-export function.zip config.json out.json lambda-trust.json lambda-policy.json
+The dashboard bucket and the export bucket are kept when the stack is deleted, so they are removed separately. The Data Export created by the stack is deleted with the stack.
+
+```powershell
+aws cloudformation delete-stack --stack-name $STACK --region $REGION
+aws cloudformation wait stack-delete-complete --stack-name $STACK --region $REGION
+aws s3 rm s3://$DASH --recursive
+aws s3api delete-bucket --bucket $DASH --region $REGION
+aws s3 rm s3://$EXPORT --recursive
+aws s3api delete-bucket --bucket $EXPORT --region $REGION
+aws s3 rm s3://$ARTIFACTS --recursive
+aws s3api delete-bucket --bucket $ARTIFACTS --region $REGION
+aws logs delete-log-group --log-group-name /aws/lambda/aws-insights-cost-lambda --region $REGION
+Remove-Item -Recurse -Force preview, sample-export, dist, cost-out.json, env.json
 ```
 
-Delete the Data Export in Billing and Cost Management if it is no longer needed. Confirm in the console that the test volume and Elastic IP from Section 7 no longer exist.
+Confirm in the console that the test volume and Elastic IP from Section 7 no longer exist.
 
 ## 12. Revision history
 
 | Version | Date | Change |
-| ----- | ----- | ----- |
+|---|---|---|
 | 1.0 | 06 October 2026 | Initial release |
 | 1.1 | 28 November 2026 | Updated for single-account, self-hosted execution via `CONFIG_JSON` |
+| 1.2 | 10 December 2026 | Install through `setup.yaml`, FOCUS 1.2, PowerShell and Bash commands in one document, credits, no-spend and small-amount checks added |
