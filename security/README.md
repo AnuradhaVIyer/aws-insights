@@ -118,6 +118,8 @@ Checks 22 to 27, 29, and 31 report "not applicable" when there are no matching r
 
 Each report and each history entry includes `scoring_version` / `v`. When the check catalog or scoring changes, the dashboard flags the date under the trend chart so earlier scores are not compared directly as if identical.
 
+The framework cards count only checks that ran. Checks that are not applicable, checks that could not run, and optional services that are switched off are left out of both numbers. Optional findings are listed separately as "not scored".
+
 ## Optional services and cost to fix
 
 GuardDuty (check 28) and Security Hub (check 30) are optional paid services. When a service is not enabled in a region, the check appears as a regular open regional finding, marked **Optional**, and is excluded from the score. Once the service is enabled in every scanned region, the check passes and is included in the score. A service that is not enabled is not reported as a check that could not run. Errors such as missing permissions continue to be reported as checks that could not run, and the previous finding for that check is kept.
@@ -129,7 +131,7 @@ Every check in the catalog carries a `cost` object and an `optional` flag:
 | Field | Meaning |
 |---|---|
 | `cost.label` | `Free`, `$`, `$$`, `$$$`, or `$ to $$$` |
-| `cost.level` | 0 to 3, used for the chip colour |
+| `cost.level` | 0 to 3, used for the chip color |
 | `cost.note` | Short description of what the fix costs |
 | `cost.url` | AWS pricing page for the service |
 | `cost.reviewed` | Date the note was last reviewed |

@@ -605,7 +605,7 @@ def run_customer(cfg, cust):
     prefix, bucket, acl = out.get("prefix", "data/cost/"), out["bucket"], out.get("acl")
     if prefix and not prefix.endswith("/"):
         prefix += "/"
-        account_id = cust.get("account_id") or _caller_account_id()
+    account_id = cust.get("account_id") or _caller_account_id()
     source = "focus"
 
     previous = get_json(s3_out, bucket, prefix + "manifest.json")

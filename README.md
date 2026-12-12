@@ -1,6 +1,6 @@
 # AWS Insights
 
-Open-source Well-Architected security, cost, and audit checks for an AWS account, organised around the six pillars of the AWS Well-Architected Framework. Cost Optimization and Security are built and live; Reliability, Operational Excellence, Performance Efficiency, and Sustainability are planned and will be added incrementally where practical, verifiable checks make sense.
+Open-source Well-Architected security, cost, and audit checks for an AWS account, organized around the six pillars of the AWS Well-Architected Framework. Cost Optimization and Security are built and live; Reliability, Operational Excellence, Performance Efficiency, and Sustainability are planned and will be added incrementally where practical, verifiable checks make sense.
 
 Built as a zero-seat-license, self-hosted alternative for small organizations, NGOs, and resource-constrained teams that want transparent configuration and cost checks without paying for expensive security reviews, enterprise posture tools, or seat-based analytics. Scheduled Lambdas run directly inside your own AWS account with least-privilege permissions, write JSON into your own S3 bucket, and static HTML dashboards display it. No data ever leaves your AWS account.
 
@@ -321,8 +321,8 @@ Planned, in no fixed order:
 - Multi-account scanning.
 - An AWS Budgets fallback for accounts without a Data Export.
 
-## Contributing, security and licence
+## Contributing, security and license
 
-Contributions are welcome. See `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and `SECURITY.md`. The project is released under the Apache 2.0 licence (see `LICENSE`).
+Contributions are welcome. See `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and `SECURITY.md`. The project is released under the Apache 2.0 license (see `LICENSE`).
 
 AWS Insights is an independent tool and is not provided or endorsed by AWS.

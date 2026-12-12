@@ -115,7 +115,7 @@ CATALOG = [
            "Turn on EBS encryption by default|Copy unencrypted volumes to encrypted ones|Restore databases from encrypted snapshots"),
     _check(10, "CloudTrail is not enabled in all regions", "critical", "CloudTrail", "HCS",
            "Without full audit logs, activity cannot be traced after an incident.",
-           "Create an organisation or multi-region trail|Send logs to a protected S3 bucket"),
+           "Create an organization or multi-region trail|Send logs to a protected S3 bucket"),
     _check(11, "Publicly accessible databases", "critical", "RDS", "HS",
            "A database reachable from the internet is open to direct attack.",
            "Set the database to not publicly accessible|Move it into private subnets|Allow access only from application security groups"),
@@ -167,15 +167,15 @@ CATALOG = [
     _check(27, "AWS Config does not record all resource types", "medium", "Config", "HCS",
            "A recorder that skips resource types leaves blind spots in change history and compliance checks.",
            "Edit the recorder|Choose to record all supported resource types"),
-    _check(28, "Enable GuardDuty in each region in use|Send findings to an alert channel", "medium", "GuardDuty", "HS",
+    _check(28, "GuardDuty not enabled", "medium", "GuardDuty", "HS",
            "Without GuardDuty, suspicious activity such as credential misuse or crypto mining is not detected.",
-           "Enable GuardDuty in each region in use|Send findings to an alert channel|Note that GuardDuty is a paid service with a free trial"),
+           "Enable GuardDuty in each region in use|Send findings to an alert channel"),
     _check(29, "GuardDuty has open high-severity findings", "high", "GuardDuty", "HS",
            "Unresolved high-severity findings indicate active or likely compromise.",
            "Open each finding in the GuardDuty console|Investigate and contain the affected resource|Archive the finding once resolved"),
-    _check(30, "Enable Security Hub in each region in use|Choose the standards that apply", "medium", "Security Hub", "HS",
+    _check(30, "Security Hub not enabled", "medium", "Security Hub", "HS",
            "Security Hub gathers findings from several services and runs ongoing standards checks in one place.",
-           "Enable Security Hub in each region in use|Choose the standards that apply|Note that Security Hub and AWS Config are paid services"),
+           "Enable Security Hub in each region in use|Choose the standards that apply"),
     _check(31, "Public entry points without a web application firewall", "medium", "WAF", "HS",
            "Internet-facing load balancers and CloudFront distributions without WAF are exposed to common web attacks.",
            "Create a web ACL with the AWS managed rule groups|Associate it with each public load balancer or distribution|Start in count mode to check for false positives"),
@@ -846,19 +846,23 @@ def build_report(customer, accounts, results, previous, today):
             "score": account_score(results[a["id"]]), "open": len(mine), **sev,
         })
 
-    fw_rows = []
+        fw_rows = []
     for key, name in FRAMEWORKS.items():
         ids = [c["id"] for c in CATALOG if key in c["frameworks"]]
-        failing = []
+        failing, optional, clean = [], [], 0
         for cid in ids:
-            n = sum(1 for a in accounts if results[a["id"]][cid]["status"] == "fail")
+            states = [results[a["id"]][cid]["status"] for a in accounts]
+            n = states.count("fail")
             if n:
-                failing.append({"check_id": cid, "accounts": n})
+                (optional if cid in OPTIONAL_IDS else failing).append({"check_id": cid, "accounts": n})
+            elif "pass" in states:
+                clean += 1
         failing.sort(key=lambda x: -WEIGHT[CHECKS[x["check_id"]]["severity"]])
         fw_rows.append({
             "key": key, "name": name,
             "score": mean_score([account_score(results[a["id"]], set(ids)) for a in accounts]),
-            "checks_total": len(ids), "checks_clean": len(ids) - len(failing), "failing": failing,
+            "checks_total": clean + len(failing), "checks_clean": clean,
+            "failing": failing, "optional": optional,
         })
 
     errors = [

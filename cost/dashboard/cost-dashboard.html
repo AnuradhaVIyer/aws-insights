@@ -544,6 +544,7 @@ function detectOverPace(days){
 
   const earlySum = {}, recentSum = {};
   let grandTotal = 0;
+  const minRise = Math.max(0.5, (manifest.budget_monthly || 0) * 0.002);
   for(const d of earlyDays) for(const s of d.services){ earlySum[s.ServiceName] = (earlySum[s.ServiceName]||0) + s.BilledCost; grandTotal += s.BilledCost; }
   for(const d of recentDays) for(const s of d.services){ recentSum[s.ServiceName] = (recentSum[s.ServiceName]||0) + s.BilledCost; grandTotal += s.BilledCost; }
   const materialityFloor = grandTotal * 0.03;
@@ -555,8 +556,8 @@ function detectOverPace(days){
     if(combinedTotal < materialityFloor) continue;
     const earlyAvg = (earlySum[name]||0) / earlyDays.length;
     const recentAvg = recentSum[name] / recentDays.length;
-    const isNew = earlyAvg === 0 && recentAvg > 0;
-    const isAccelerating = earlyAvg > 0 && recentAvg > earlyAvg * 1.15;
+    const isNew = earlyAvg === 0 && recentAvg >= minRise;
+    const isAccelerating = earlyAvg > 0 && recentAvg > earlyAvg * 1.15 && (recentAvg - earlyAvg) >= minRise;
     if(isNew || isAccelerating){
       names.add(name);
       detail.push({name, earlyAvg, recentAvg, recentTotal: recentSum[name]});
@@ -1139,18 +1140,31 @@ async function loadCredits(){
     if(!c.available || !(c.balance > 0)){ panel.style.display = 'none'; return; }
     const fmt = iso => parseLocalDate(iso).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'});
     const box = (lbl, num, note) => `<div class="forecast-box"><div class="lbl">${esc(lbl)}</div><div class="num">${esc(num)}</div><div class="note">${esc(note)}</div></div>`;
-    const daysToExpiry = c.expires_on ? Math.round((parseLocalDate(c.expires_on) - new Date())/86400000) : null;
+    const asOf = c.generated_at ? new Date(c.generated_at) : new Date();
+    const todayStart = new Date(); todayStart.setHours(0,0,0,0);
+    const daysToExpiry = c.expires_on ? Math.round((parseLocalDate(c.expires_on) - asOf)/86400000) : null;
+    let runNum = 'Not enough data';
     let runNote = 'Needs a few days of history to estimate.';
     if(c.days_left != null){
-      runNote = `At about ${usd(c.daily_use)} a day.`;
-      if(c.expires_on && c.runs_out_on){
-        runNote += c.runs_out_on < c.expires_on ? ' Credits run out before they expire.' : ' Some credits may expire unused.';
+      const rate = `At about ${usd(c.daily_use)} a day`;
+      if(c.runs_out_on && parseLocalDate(c.runs_out_on) < todayStart){
+        runNum = 'Estimate passed';
+        runNote = `The estimated date (${fmt(c.runs_out_on)}) has passed, but ${usd(c.balance)} remains. The estimate updates with the next daily run.`;
+      } else if(c.expires_on && c.runs_out_on && c.runs_out_on >= c.expires_on){
+        runNum = 'After expiry';
+        runNote = `${rate}, the balance lasts past the expiry date. Some credits may expire unused.`;
+      } else if(c.days_left > 3650){
+        runNum = 'Not expected';
+        runNote = `${rate}, the balance should last for years.`;
+      } else {
+        runNum = fmt(c.runs_out_on);
+        runNote = `${c.days_left} days at the current pace. ${rate}.` + (c.expires_on ? ' Credits run out before they expire.' : '');
       }
     }
     document.getElementById('creditsBody').innerHTML =
       box('Balance remaining', usd(c.balance), c.initial ? `of ${usd(c.initial)} granted` : 'across active credits') +
-      box('Next expiry', c.expires_on ? fmt(c.expires_on) : 'No expiry', daysToExpiry != null ? `${daysToExpiry} days from today` : 'No end date on file') +
-      box('Estimated run-out', c.runs_out_on ? fmt(c.runs_out_on) : 'Not enough data', c.days_left != null ? `${c.days_left} days at the current pace. ${runNote}` : runNote);
+      box('Next expiry', c.expires_on ? fmt(c.expires_on) : 'No expiry', daysToExpiry != null ? (daysToExpiry < 0 ? 'Expired' : `${daysToExpiry} days from the last update`) : 'No end date on file') +
+      box('Estimated run-out', runNum, runNote);
     panel.style.display = '';
   }catch(err){
     panel.style.display = 'none';

@@ -1,6 +1,6 @@
 # AWS Insights demo
 
-Sample-data demo of dashboards organised around the six pillars of the AWS Well-Architected Framework.
+Sample-data demo of dashboards organized around the six pillars of the AWS Well-Architected Framework.
 
 | Page | Shows |
 |---|---|
@@ -36,4 +36,4 @@ Pillar names follow the AWS Well-Architected Framework. AWS Insights is an indep
 
 ## License
 
-Released under the Apache 2.0 licence
+Released under the Apache 2.0 license

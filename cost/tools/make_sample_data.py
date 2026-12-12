@@ -100,9 +100,10 @@ def main():
     with open(os.path.join(OUT, "summary.json"), "w", encoding="utf-8") as fh:
         json.dump(summary, fh, indent=1)
     
-    snaps = [{"date": (LAST - timedelta(days=k)).isoformat(), "balance": 2400 + 35 * k} for k in range(30, 0, -1)]
+    snaps = [{"date": (LAST - timedelta(days=k)).isoformat(), "balance": 2400 + 15 * k} for k in range(30, 0, -1)]
     credits = L.build_credits(DEMO_CREDITS, {"snapshots": snaps}, aggs, manifest["last_available_date"], LAST)
     credits["generated_at"] = "2026-09-24T02:00:00+00:00"
+    credits["source"] = "demo"
     with open(os.path.join(OUT, "credits.json"), "w", encoding="utf-8") as fh:
         json.dump(credits, fh, indent=1)
     

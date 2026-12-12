@@ -20,7 +20,7 @@
    "key": "HIPAA",
    "name": "HIPAA-aligned technical checks",
    "score": 75,
-   "checks_total": 25,
+   "checks_total": 24,
    "checks_clean": 17,
    "failing": [
     {
@@ -44,15 +44,17 @@
      "accounts": 1
     },
     {
-     "check_id": 28,
-     "accounts": 1
-    },
-    {
      "check_id": 31,
      "accounts": 1
     },
     {
      "check_id": 19,
+     "accounts": 1
+    }
+   ],
+   "optional": [
+    {
+     "check_id": 28,
      "accounts": 1
     }
    ]
@@ -88,13 +90,14 @@
      "check_id": 12,
      "accounts": 1
     }
-   ]
+   ],
+   "optional": []
   },
   {
    "key": "SOC2",
    "name": "SOC 2",
    "score": 65,
-   "checks_total": 25,
+   "checks_total": 24,
    "checks_clean": 14,
    "failing": [
     {
@@ -126,10 +129,6 @@
      "accounts": 1
     },
     {
-     "check_id": 28,
-     "accounts": 1
-    },
-    {
      "check_id": 31,
      "accounts": 1
     },
@@ -139,6 +138,12 @@
     },
     {
      "check_id": 20,
+     "accounts": 1
+    }
+   ],
+   "optional": [
+    {
+     "check_id": 28,
      "accounts": 1
     }
    ]
@@ -388,7 +393,7 @@
    ],
    "why": "Without full audit logs, activity cannot be traced after an incident.",
    "fix": [
-    "Create an organisation or multi-region trail",
+    "Create an organization or multi-region trail",
     "Send logs to a protected S3 bucket"
    ],
    "cost": {
@@ -800,7 +805,7 @@
   },
   {
    "id": 28,
-   "name": "Enable GuardDuty in each region in use|Send findings to an alert channel",
+   "name": "GuardDuty not enabled",
    "severity": "medium",
    "service": "GuardDuty",
    "frameworks": [
@@ -810,8 +815,7 @@
    "why": "Without GuardDuty, suspicious activity such as credential misuse or crypto mining is not detected.",
    "fix": [
     "Enable GuardDuty in each region in use",
-    "Send findings to an alert channel",
-    "Note that GuardDuty is a paid service with a free trial"
+    "Send findings to an alert channel"
    ],
    "cost": {
     "label": "$$",
@@ -848,7 +852,7 @@
   },
   {
    "id": 30,
-   "name": "Enable Security Hub in each region in use|Choose the standards that apply",
+   "name": "Security Hub not enabled",
    "severity": "medium",
    "service": "Security Hub",
    "frameworks": [
@@ -858,8 +862,7 @@
    "why": "Security Hub gathers findings from several services and runs ongoing standards checks in one place.",
    "fix": [
     "Enable Security Hub in each region in use",
-    "Choose the standards that apply",
-    "Note that Security Hub and AWS Config are paid services"
+    "Choose the standards that apply"
    ],
    "cost": {
     "label": "$$",

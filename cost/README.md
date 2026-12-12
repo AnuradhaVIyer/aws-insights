@@ -167,7 +167,7 @@ Schedule: EventBridge daily schedule (`rate(1 day)` in the setup template). To r
 
 Field names match the existing demo files.
 
-## Behaviour notes
+## Behavior notes
 
 - Cost uses `BilledCost` from the export, rounded to cents, so totals include taxes and credits unless excluded via `exclude_charge_categories`.
 - The current day is excluded by default because it is incomplete; `last_available_date` is typically yesterday.

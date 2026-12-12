@@ -466,8 +466,10 @@ function renderTrend(){
 
 function renderFrameworks(){
   $('fwGrid').innerHTML = D.frameworks.map(f=>{
-    const rows = f.failing.map(x=>{ const c = cat[x.check_id];
-      return `<div class="fw-row"><span class="sev ${c.severity}">${SEV[c.severity]}</span><span class="nm">${esc(c.name)}</span></div>`; }).join('');
+    const opt = f.optional || [];
+    const row = (x, isOpt) => { const c = cat[x.check_id];
+      return `<div class="fw-row"><span class="sev ${c.severity}">${SEV[c.severity]}</span><span class="nm">${esc(c.name)}${isOpt ? ' <span class="sev low">Optional</span>' : ''}</span></div>`; };
+    const rows = f.failing.map(x=>row(x,false)).join('') + opt.map(x=>row(x,true)).join('');
     const sc = f.score==null ? 0 : f.score;
     return `<div class="svc-card" data-expand="1">
       <div class="svc-top">
@@ -477,7 +479,7 @@ function renderFrameworks(){
       </div>
       <div class="svc-cost">${f.score==null?'n/a':f.score+'%'}</div>
       <div class="svc-bar-track"><div class="svc-bar-fill" style="width:${sc}%"></div></div>
-      <div class="svc-meta"><span>${f.failing.length} failing check${f.failing.length===1?'':'s'}</span><span></span></div>
+      <div class="svc-meta"><span>${f.failing.length} failing check${f.failing.length===1?'':'s'}${opt.length ? ` · ${opt.length} optional, not scored` : ''}</span><span></span></div>
       <div class="drilldown">${rows || '<div class="why">All checks for this framework pass.</div>'}</div>
     </div>`;
   }).join('');
@@ -516,6 +518,7 @@ function costLine(c){
   const link = (k.url && /^https:\/\//.test(k.url)) ? ` <a href="${esc(k.url)}" target="_blank" rel="noopener">Check current prices on AWS</a>` : '';
   return `<div class="dd-title">Cost to fix</div><div class="cost-line l${esc(k.level)}">${lead}${esc(k.note)}${link}</div>`;
 }
+const regionText = r => !r || !r.length ? '' : ' · ' + (r.length > 3 ? `<span title="${esc(r.join(', '))}">${r.length} regions</span>` : esc(r.join(', ')));
 
 function renderFindings(){
   const list = D.findings.filter(f=>(state.stt==='all' || f.status===state.stt) && (state.sev==='all'||cat[f.check_id].severity===state.sev) && (state.svc==='all'||cat[f.check_id].service===state.svc) && (state.reg==='all' || (state.reg==='global' ? !(f.regions && f.regions.length) : (f.regions||[]).includes(state.reg))) && (state.fw==='all'||cat[f.check_id].frameworks.includes(state.fw)));
@@ -531,7 +534,7 @@ function renderFindings(){
         <div style="flex:1; min-width:0;">
           <div class="find-head"><span class="sev ${c.severity}">${SEV[c.severity]}</span>${f.status==='fixed'?'<span class="sev fixed">Fixed</span>':''}${costChip(c)}${c.optional?'<span class="sev low" title="Optional service. Not counted in the score">Optional</span>':''}</div>
           <div class="find-title">${esc(c.name)}</div>
-          <div class="svc-code" style="margin-top:4px;">${esc(c.service)}${f.regions && f.regions.length ? ' · '+esc(f.regions.join(', ')) : ''} · ${esc(since)}</div>
+          <div class="svc-code" style="margin-top:4px;">${esc(c.service)}${f.regions && f.regions.length ? ' · '+(f.regions.length>3 ? `<span title="${esc(f.regions.join(', '))}">${f.regions.length} regions</span>` : esc(f.regions.join(', '))) : ''} · ${esc(since)}</div>
         </div>
         <div class="svc-caret">▶</div>
       </div>
