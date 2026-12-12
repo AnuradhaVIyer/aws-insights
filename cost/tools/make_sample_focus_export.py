@@ -1,4 +1,4 @@
-"""Writes a synthetic FOCUS 1.0 Data Export (CSV, gzip) in the S3 folder layout used by AWS Data Exports.
+"""Writes a synthetic FOCUS 1.2 Data Export (CSV, gzip) in the S3 folder layout used by AWS Data Exports.
 
 Used to test the Lambda before a real export has been delivered. Contains no real account data.
 """

@@ -30,8 +30,10 @@ The pages cannot load their data when opened directly from disk. The repository 
 
 ## Source
 
-## Source
-
 This demo is generated from the open-source repository https://github.com/AnuradhaVIyer/aws-insights by `scripts/build_demo.py`. Do not edit files here; changes are overwritten by the next build. The release shown is recorded in `DEMO_VERSION.txt`.
 
 Pillar names follow the AWS Well-Architected Framework. AWS Insights is an independent tool and is not provided or endorsed by AWS.
+
+## License
+
+Released under the Apache 2.0 licence

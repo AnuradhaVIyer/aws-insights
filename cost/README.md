@@ -1,8 +1,8 @@
-# AWS Cost Compliance: Lambda data builder
+# AWS cost data builder
 
-Open-source Cost Compliance data builder that runs inside an organization's own AWS account, reads AWS Data Exports (FOCUS) from S3, builds the JSON files used by the dashboard, and writes them into the account's dashboard bucket. The dashboard (`dashboard/cost-dashboard.html`) keeps the existing theme and layout.
+Open-source cost data builder that runs inside an organization's own AWS account, reads AWS Data Exports (FOCUS 1.2) from S3, builds the JSON files used by the dashboard, and writes them into the account's dashboard bucket. The dashboard (`dashboard/cost-dashboard.html`) keeps the existing theme and layout.
 
-Built as a self-hosted option for small teams and NGOs that want daily cost visibility, budget pacing, tag coverage, and idle-resource checks without paid FinOps tools, seat licenses, or external provider hops.
+Built as a self-hosted option for small teams and NGOs that want daily cost visibility, budget pacing, tag coverage, and idle-resource checks without paid FinOps tools, seat licenses, or external vendors.
 
 ## Files
 

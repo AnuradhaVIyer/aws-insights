@@ -41,5 +41,7 @@
    "note": "76% of spend fully tagged"
   }
  ],
- "link": "cost-dashboard.html"
+ "link": "cost-dashboard.html",
+ "organization": "Sample Organization",
+ "account_id": "123456780001"
 }

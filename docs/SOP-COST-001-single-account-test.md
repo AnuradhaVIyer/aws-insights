@@ -7,11 +7,11 @@
 | Version | 1.2 |
 | Date | 10 December 2026 |
 | Owner | Anuradha Iyer |
-| Applies to | `cost/lambda/lambda_function.py`, `cost/dashboard/cost-dashboard.html` and `shared/cloudformation/setup.yaml` in the `aws-insights` repository (schema 1.0) |
+| Applies to | `cost/lambda/lambda_function.py`, `cost/dashboard/cost-dashboard.html` and `shared/cloudformation/setup.yaml` in the `aws-insights` repository (data schema 1.0) |
 
 ## 1. Purpose
 
-Verify end to end, in a single AWS account, that the stack installs from `setup.yaml`, that the Lambda reads a FOCUS Data Export from S3, writes the JSON files for the dashboard, reads the credit balance, handles repeated runs, detects idle resources, and that the dashboard displays the result.
+Verify end to end, in a single AWS account, that the stack installs from `setup.yaml`, that the Lambda reads a FOCUS Data Export from S3, writes the JSON files for the dashboard, reads the credit balance, handles repeated runs, detects idle resources, and that the dashboard displays the result. This SOP covers the manual install. The guided install scripts are not covered here.
 
 ## 2. Scope
 
@@ -22,7 +22,7 @@ The Lambda runs directly in the target AWS account using its execution role, rea
 | A | Synthetic FOCUS export generated locally | Immediately |
 | B | Real Data Export from the account | After the first export delivery, up to 24 hours |
 
-Part A must pass before Part B is started.
+Part A must pass before Part B is started. The synthetic export tests the Lambda logic. The FOCUS 1.2 table is tested in Part B.
 
 ## 3. Prerequisites
 
@@ -165,7 +165,7 @@ Run step 5.7 again. Expected: the same result with no errors, and no duplicated 
 
 ### 5.12 Bash and CloudShell commands
 
-These commands replace the PowerShell commands in steps 5.1 to 5.11, Section 7, Part B and Section 11. In CloudShell, the AWS CLI is already installed. Clone the repository first (`git clone https://github.com/AnuradhaVIyer/aws-insights.git`), change into it, and confirm Python is 3.9 or later with `python3 --version`.
+These commands replace the PowerShell commands in steps 5.1 to 5.11, Section 7, Part B and Section 11. In CloudShell, the AWS CLI is already installed. Clone the repository first (`git clone https://github.com/AnuradhaVIyer/aws-insights.git`), change into it, and confirm Python is 3.9 or later with `python3 --version`. Sections 6, 9 and 10 contain no commands and apply to both shells.
 
 **Variables (5.1)**
 
@@ -232,17 +232,30 @@ python3 -c "import json;c={'name':'Test-Account','export':{'bucket':'$EXPORT','p
 aws lambda update-function-configuration --function-name aws-insights-cost-lambda --environment file://env.json --region $REGION
 ```
 
+Run the `aws lambda invoke` command from "Run and verify" again, then refresh the preview data (`aws s3 sync s3://$DASH/data preview/data`). A later stack update restores the stack configuration and removes the tag keys.
+
+**Repeat run (5.11)**
+
+Run the `aws lambda invoke` command from "Run and verify" again. Expected: the same result with no errors.
+
 **Idle resource test (Section 7)**
+
+**Idle resource test (Section 7)**
+
+Create the test resources:
 
 ```bash
 VOL=$(aws ec2 create-volume --availability-zone ${REGION}a --size 1 --volume-type gp3 --query VolumeId --output text --region $REGION)
 EIP=$(aws ec2 allocate-address --domain vpc --query AllocationId --output text --region $REGION)
 echo $VOL $EIP
+```
+
+Run the function again and check the results as in Section 7. Then remove the test resources:
+
+```bash
 aws ec2 delete-volume --volume-id $VOL --region $REGION
 aws ec2 release-address --allocation-id $EIP --region $REGION
 ```
-
-Run the delete and release commands only at the point stated in Section 7.
 
 **Part B (Section 8)**
 
@@ -256,6 +269,8 @@ aws cloudformation deploy \
   --parameter-overrides "${COMMON[@]}" MonthlyBudget=100 ExportPrefix=real-export CreateCostExport=true
 aws s3 ls s3://$EXPORT/real-export/focus-daily/data/ --recursive
 ```
+
+Then run the `aws lambda invoke` command from "Run and verify", clear the old preview data (`rm -rf preview/data`), and sync again as in "View the pages locally" (8.4).
 
 **Cleanup (Section 11)**
 
@@ -276,7 +291,7 @@ rm -rf preview sample-export dist cost-out.json env.json
 
 | # | Check | Expected result |
 |---|---|---|
-| 1 | Source pill | Shows "live · FOCUS" |
+| 1 | Source pill and header | Shows "live · FOCUS", and the organization name and account ID under the title |
 | 2 | "As of" date | Yesterday's date (the current day is excluded) |
 | 3 | Region filter | Lists `ap-south-1`, `eu-central-1` and `us-east-1` |
 | 4 | Tag filter | After step 5.10: lists `env` and `cost-center` values, including `(untagged)`. Before step 5.10: no tag values are listed. |
@@ -287,7 +302,7 @@ rm -rf preview sample-export dist cost-out.json env.json
 | 9 | Month-end forecast | Both methods show a value |
 | 10 | Budget meter | Shows spend against the budget prorated by each month's actual days |
 | 11 | Small amounts | Amounts under USD 1 show cents, and no amount displays as `$-0` |
-| 12 | Overview Cost card | Shows a score. The breakdown lists Budget pace and Idle waste, and Tag coverage after step 5.10. |
+| 12 | Overview Cost card | Shows a score. The breakdown lists Budget pace and Idle waste, and Tag coverage after step 5.10. The header shows the organization name and account ID.|
 | 13 | Overview Security card | Shows "Not enabled" |
 | 14 | Idle resources panel | Empty, or lists the items created in Section 7 |
 | 15 | Repeat run | Identical figures after the second invocation |
@@ -423,3 +438,4 @@ Confirm in the console that the test volume and Elastic IP from Section 7 no lon
 | 1.0 | 06 October 2026 | Initial release |
 | 1.1 | 28 November 2026 | Updated for single-account, self-hosted execution via `CONFIG_JSON` |
 | 1.2 | 10 December 2026 | Install through `setup.yaml`, FOCUS 1.2, PowerShell and Bash commands in one document, credits, no-spend and small-amount checks added |
+| 1.3 | 12 December 2026 | Clarified the data schema and FOCUS version references; added Bash steps for the idle resource test, repeat run and Part B; added a scope note on the guided install scripts and a note on sections without commands |

@@ -45,6 +45,7 @@
     box-shadow: var(--shadow);
   }
   .brand-text h1{font-size:19px; font-weight:800; letter-spacing:-0.02em;}
+  .org-name{font-size:12px; opacity:0.7; margin-top:2px;}
 
   .header-controls{display:flex; align-items:center; gap:10px;}
   .data-status{display:flex; align-items:center; gap:8px; font-family:var(--mono); font-size:11px;}
@@ -161,7 +162,9 @@
 <header>
   <div class="brand">
     <div class="logo">&gt;_</div>
-    <div class="brand-text"><h1>AWS Insights</h1></div>
+    <div class="brand-text"><h1>AWS Insights</h1>
+      <div class="org-name" id="orgName"></div>
+    </div>
   </div>
   <div class="header-controls">
     <div class="data-status">
@@ -299,6 +302,12 @@ function renderHero(){
     </div>`;
 }
 
+function renderOrg(){
+  const s = enabledPillars().map(p=>SUMMARIES[p.id]).find(x=>x.organization || x.account_id);
+  const parts = s ? [s.organization, s.account_id ? 'Account '+s.account_id : ''].filter(Boolean) : [];
+  $('orgName').textContent = parts.join(' · ');
+}
+
 function renderBanner(){
   const en = enabledPillars();
   const demo = en.some(p=>SUMMARIES[p.id].source==='demo');
@@ -350,7 +359,7 @@ function renderGrid(){
   }).join('');
 }
 
-function showAll(){ renderBanner(); renderHero(); renderGrid(); }
+function showAll(){ renderBanner(); renderOrg(); renderHero(); renderGrid(); }
 function rerender(){ showAll(); }
 
 async function load(){

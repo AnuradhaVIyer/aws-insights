@@ -11,11 +11,12 @@
 
 ## 1. Purpose
 
-Verify end to end, in a single AWS account, that the stack installs from `setup.yaml`, that the scanner runs with read-only permissions, evaluates the 31 checks, writes the JSON output to S3, detects fixed findings on a later run, and that the dashboard displays the results, including cost labels and optional services.
+Verify end to end, in a single AWS account, that the stack installs from `setup.yaml`, that the scanner runs with read-only permissions, evaluates the 31 checks, writes the JSON output to S3, detects fixed findings on a later run, and that the dashboard displays the results, including cost labels and optional services. This SOP covers the manual install. The guided install scripts are not covered here.
+
 
 ## 2. Scope
 
-The scanner runs directly in the target AWS account using its execution role and writes output to the dashboard bucket in that account. The first release supports `us-east-1` only. The cost pillar is turned off for this test.
+The scanner runs directly in the target AWS account using its execution role and writes output to the dashboard bucket in that account. The first release supports `us-east-1` only. The cost pillar is turned off for this test. This SOP covers the manual install. The guided install scripts are not covered here.
 
 ## 3. Prerequisites
 
@@ -136,6 +137,8 @@ Open `http://localhost:8000/index.html` and `http://localhost:8000/security-dash
 
 These commands replace steps 5.1 to 5.8, 7, 8 and 11 for Bash. In CloudShell, the AWS CLI is already installed. Clone the repository first (`git clone https://github.com/AnuradhaVIyer/aws-insights.git`), change into it, and confirm Python is 3.9 or later with `python3 --version`. Run the commands from the repository root.
 
+Sections 6, 9 and 10 contain no commands and apply to both shells.
+
 **Variables (5.1)**
 
 ```bash
@@ -243,10 +246,10 @@ rm -rf preview dist security-out.json
 | 7 | Findings section | Each finding expands to explanation, fix steps and affected resources |
 | 8 | Filters | Severity, service, region, framework and status filters change the list. The status filter includes "All". |
 | 9 | Compliance frameworks | HIPAA-aligned, CIS and SOC 2 percentages are displayed, with failing checks on expand |
-| 10 | Header | Shows the organization name and account ID above the severity counts |
+| 10 | Header | Shows the organization name and account ID under the page title |
 | 11 | Source pill | Shows "live" |
 | 12 | Trend chart | Shows "appears after the second scan" until a second scan exists |
-| 13 | Overview page | The Security card shows the score and "as of" date. The Cost card shows "Not enabled". |
+| 13 | Overview page | The Security card shows the score and "as of" date. The Cost card shows "Not enabled". The header shows the organization name and account ID.|
 | 14 | Scan duration | Recorded from the log |
 
 ## 7. Detection test
@@ -298,7 +301,7 @@ The test passes when all of the following are true:
 | Stack creation fails with `AccessDenied` | The deploying user lacks a permission listed in Section 3 | Add the missing permission, or deploy with an administrator user, then repeat step 5.4 |
 | Lambda returns an `error` with `AccessDenied` on S3 | Bucket permissions missing from the role | Confirm the stack completed and `SecurityScannerLambdaRole` has the dashboard write policy |
 | One check listed under "could not run" | Missing read permission for that service | Read the message shown, then verify `SecurityAudit` and `ViewOnlyAccess` are attached to `SecurityScannerLambdaRole` |
-| Lambda times out | Very large account | Reduce the `regions` list in `CONFIG_JSON`. The function timeout is 900 seconds. |
+| Lambda times out | Very large account | Reduce the `regions` list by editing the `CONFIG_JSON` environment variable of the function. A stack parameter for regions is on the Roadmap. The function timeout is 900 seconds.
 | Dashboard shows "could not be loaded" | Opened from disk, or `data/` folder not beside the page | Serve over HTTP and confirm the folder layout |
 | Cost chips or the Optional chip are missing | Older Lambda package or older page in use | Repackage and upload the zip, update the function, upload the page again and press Ctrl+F5 |
 | Trend chart is blank | Chart library blocked or no internet | Check network access to `cdnjs.cloudflare.com` |
@@ -327,3 +330,4 @@ Confirm in the console that the security group and volume from Section 7 no long
 | 1.0 | 06 October 2026 | Initial release |
 | 1.1 | 28 November 2026 | Updated for single-account, self-hosted execution via `CONFIG_JSON` |
 | 1.2 | 10 December 2026 | Install through `setup.yaml`, PowerShell commands, cost labels and optional services added to the checklist, measured scan duration added |
+| 1.3 | 12 December 2026 | Added a note on how to change the scanned regions; added a scope note on the guided install scripts and a note on sections without commands |

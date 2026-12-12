@@ -1,4 +1,4 @@
-"""Builds the cost demo month files (cost-data-YYYY-MM.json) from synthetic FOCUS data.
+"""Writes a synthetic FOCUS Data Export (CSV, gzip) in the S3 folder layout used by AWS Data Exports
 
 The files use the same format as live data but with whole-dollar amounts and no real account data.
 resource-splits.json and idle-resources.json in ../sample-data are maintained by hand. In manifest.json this
@@ -87,6 +87,7 @@ def main():
     with open(manifest_path, encoding="utf-8") as fh:
         manifest = json.load(fh)
     manifest["organization"] = "Sample Organization"
+    manifest["account_id"] = "123456780001"
     manifest["first_month"] = f"{FIRST:%Y-%m}"
     manifest["regions"] = sorted(regions)
     manifest["tags"] = {k: sorted(tag_values[k] | {L.UNTAGGED}) for k in TAG_KEYS}
@@ -95,7 +96,7 @@ def main():
 
     with open(os.path.join(OUT, "idle-resources.json"), encoding="utf-8") as fh:
         idle_total = sum(r["monthly_cost_estimate"] for r in json.load(fh)["resources"])
-    summary = L.build_cost_summary(aggs, manifest["last_available_date"], manifest["budget_monthly"], TAG_KEYS, idle_total, "demo")
+    summary = L.build_cost_summary(aggs, manifest["last_available_date"], manifest["budget_monthly"], TAG_KEYS, idle_total, "demo", organization=manifest["organization"], account_id=manifest["account_id"])
     with open(os.path.join(OUT, "summary.json"), "w", encoding="utf-8") as fh:
         json.dump(summary, fh, indent=1)
     

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the public demo repository content from the main repository.
 
-Copies both dashboards and both sample-data sets, plus the overview page, the series page, and the README, into the
+Copies both dashboards and both sample-data sets, plus the overview page, the series page, and the README and the licence, into the
 target folder, after validating that nothing private is included. Everything is copied every time;
 use `git status` in the demo repository to see what changed.
 
@@ -26,6 +26,7 @@ FILES = [
     (ROOT / "overview/index.html", "index.html"),
     (ROOT / "demo/series.html", "series.html"),
     (ROOT / "demo/README.md", "README.md"),
+    (ROOT / "LICENSE", "LICENSE"),
 ]
 TREES = [
     (ROOT / "cost/sample-data", "data/cost"),

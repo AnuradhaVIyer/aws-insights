@@ -58,7 +58,7 @@ Parameters:
   CostLambdaRoleName:
     Type: String
     Default: CostMeterLambdaRole
-    Description: Name of the Cost Compliance Lambda execution role.
+    Description: Name of the Cost Lambda execution role.
 
   ExportBucketName:
     Type: String

@@ -440,8 +440,8 @@ async function loadManifestAndSplits(){
   manifest = await mRes.json();
   RESOURCE_SPLITS = rRes.ok ? await rRes.json() : {};
   populateFilters();
-  document.getElementById('orgName').textContent = manifest.organization || '';
-  if(manifest.source && manifest.source !== 'demo') document.title = 'AWS Cost Compliance';
+  document.getElementById('orgName').textContent = [manifest.organization, manifest.account_id ? 'Account '+manifest.account_id : ''].filter(Boolean).join(' · ');
+  if(manifest.source && manifest.source !== 'demo') document.title = 'AWS Cost';
 }
 
 function populateFilters(){

@@ -915,7 +915,8 @@ def build_summary(report, link="security-dashboard.html", source="live"):
     breakdown.append({"label": "Checks not run", "value": str(s["checks_not_run"])})
     breakdown.append({"label": "Not applicable", "value": str(s.get("not_applicable", 0))})
     return {
-        "schema": SCHEMA_VERSION, "pillar": "security", "title": "Security",
+        "schema": SCHEMA_VERSION, "pillar": "security", "title": "Security", "organization": report["organization"],
+        "account_id": (report.get("accounts") or [{}])[0].get("id"),
         "score": s["score"], "as_of": report["scan_date"], "source": source, "headline": headline,
         "metrics": [
             {"label": "Open findings", "value": str(s["open"])},

@@ -1,6 +1,6 @@
 # Setup template
 
-`cloudformation/setup.yaml` creates the storage, IAM roles, Lambda functions, and daily schedules needed to run AWS Insights inside an organization's own AWS account. 
+`shared/cloudformation/setup.yaml` creates the storage, IAM roles, Lambda functions, and daily schedules needed to run AWS Insights inside an organization's own AWS account. 
 
 | Resource | Created when | Purpose |
 |---|---|---|
@@ -10,18 +10,18 @@
 | Idle-scan permissions | `EnableCost` and `EnableIdleScan` are `true` | Adds read-only EC2 and ELB inspection permissions to the cost Lambda role for unattached volumes, unused Elastic IPs, and idle load balancers. |
 | Export bucket and policy | `EnableCost` and `CreateExportBucket` are `true` | Creates the S3 bucket and delivery policy for AWS Data Exports. Deploy in the payer account. |
 
-The template does not create the AWS Data Export itself. Create the FOCUS export in the console as described in `cost/README.md`, pointing it at your export bucket and prefix.
+The template creates the AWS Data Export only when CreateCostExport is true (default false); deploy in the payer account. Otherwise, create the FOCUS 1.2 export in the console as described in cost/README.md.
 
 ## Before deploying
 
 * Package and upload `security-lambda.zip` and `cost-lambda.zip` to the S3 bucket named in `LambdaCodeBucket` (in the same region where you deploy the stack).
-* Keep sensitive or account-specific configuration outside Git; pass `LambdaConfigJson` securely via `CONFIG_JSON` (or local `config.json` during testing).
+* The template builds CONFIG_JSON from OrganizationName and MonthlyBudget. Keep any other account-specific settings outside Git.
 
 ## Deploy
 
 ```bash
 aws cloudformation deploy \
-  --template-file cloudformation/setup.yaml \
+  --template-file shared/cloudformation/setup.yaml \
   --stack-name aws-insights \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameter-overrides \
@@ -30,4 +30,6 @@ aws cloudformation deploy \
     EnableSecurity=true \
     EnableCost=true \
     ExportBucketName=aws-insights-export-<ACCOUNT_ID> \
-    CreateExportBucket=true
+    CreateExportBucket=true \
+    OrganizationName="My Org" \
+    MonthlyBudget=1000

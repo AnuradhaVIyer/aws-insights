@@ -45,6 +45,7 @@
     box-shadow: var(--shadow);
   }
   .brand-text h1{font-size:19px; font-weight:800; letter-spacing:-0.02em;}
+  .org-name{font-size:12px; opacity:0.7; margin-top:2px;}
 
   .header-controls{display:flex; align-items:center; gap:10px;}
   .data-status{display:flex; align-items:center; gap:8px; font-family:var(--mono); font-size:11px;}
@@ -256,7 +257,9 @@
 <header>
   <div class="brand">
     <div class="logo">&gt;_</div>
-    <div class="brand-text"><h1>AWS Security &amp; Compliance</h1></div>
+    <div class="brand-text"><h1>AWS Security &amp; Compliance</h1>
+      <div class="org-name" id="orgName"></div>
+    </div>
   </div>
   <div class="header-controls">
     <a class="nav-link" href="index.html">Overview</a>
@@ -403,10 +406,11 @@ function renderHero(){
     const diff = s.score - prev.score;
     change = {num:(diff>0?'+':'')+diff+' pts', delta:'vs. scan of '+fmtShort(prev.date), dir: diff>0?'good':diff<0?'bad':'flat'};
   }
-  const accountText = (D.accounts && D.accounts[0]) ? D.accounts[0].name+' · '+D.accounts[0].id : D.organization || D.customer;
+  const acct = (D.accounts && D.accounts[0]) ? D.accounts[0].id : '';
+  $('orgName').textContent = [D.organization || D.customer, acct ? 'Account '+acct : ''].filter(Boolean).join(' · ');
   $('statStrip').innerHTML = `
     <div class="stat-group">
-      <div class="stat-group-label">Open findings — ${esc(accountText)}</div>
+      <div class="stat-group-label">Open findings</div>
       <div class="stat-group-row c4">
         ${statCard('Critical', s.critical, s.critical?'needs attention':'none open', s.critical?'bad':'flat', s.critical?'var(--danger)':'')}
         ${statCard('High', s.high, s.high?'fix soon':'none open', 'flat', s.high?'var(--warn)':'')}

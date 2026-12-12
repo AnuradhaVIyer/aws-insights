@@ -1,7 +1,7 @@
-"""Cost Compliance data builder.
+"""Cost data builder.
 
 Runs in the organization's AWS account using its Lambda execution role. It reads the
-account's AWS Data Exports (FOCUS 1.0) from S3, builds the JSON files read by the
+account's AWS Data Exports (FOCUS 1.2) from S3, builds the JSON files read by the
 dashboard, and writes them into the dashboard bucket. It uses S3 reads only for cost
 data, so no Cost Explorer API charges apply, and it makes no AI calls. An optional scan
 lists idle and unattached resources in the account.
@@ -487,7 +487,7 @@ def money(x):
 def _caller_account_id():
     return boto3.client("sts", config=BOTO_CFG).get_caller_identity()["Account"]
 
-def build_cost_summary(period_aggs, last_date, budget, tag_keys, idle_total, source, link="cost-dashboard.html"):
+def build_cost_summary(period_aggs, last_date, budget, tag_keys, idle_total, source, link="cost-dashboard.html", organization=None, account_id=None):
     """Cost score out of 100: budget pace (40), idle waste (30), tag coverage (30).
     A part that cannot be measured (no budget, no idle scan, no tag keys) is left out and the rest is rescaled."""
     d = datetime.strptime(last_date, "%Y-%m-%d").date()
@@ -533,6 +533,8 @@ def build_cost_summary(period_aggs, last_date, budget, tag_keys, idle_total, sou
         "score": score, "as_of": last_date, "source": source, "headline": headline, "metrics": metrics,
         "breakdown": [{"label": p["label"], "value": f"{p['earned']:.0f} of {p['max']}", "note": p["note"]} for p in parts],
         "link": link,
+        "schema": SCHEMA_VERSION, "pillar": "cost", "title": "Cost Optimization",
+        "organization": organization, "account_id": account_id,
     }
 
 
@@ -603,6 +605,7 @@ def run_customer(cfg, cust):
     prefix, bucket, acl = out.get("prefix", "data/cost/"), out["bucket"], out.get("acl")
     if prefix and not prefix.endswith("/"):
         prefix += "/"
+        account_id = cust.get("account_id") or _caller_account_id()
     source = "focus"
 
     previous = get_json(s3_out, bucket, prefix + "manifest.json")
@@ -642,6 +645,7 @@ def run_customer(cfg, cust):
         "schema": SCHEMA_VERSION,
         "source": source,
         "organization": cust["name"],
+        "account_id": account_id,
         "first_month": min([prev["first_month"]] + written) if prev.get("first_month") else min(written),
         "last_available_date": max(filter(None, [prev.get("last_available_date"), max_date])),
         "budget_monthly": cust.get("budget_monthly", prev.get("budget_monthly", 0)),
@@ -669,11 +673,11 @@ def run_customer(cfg, cust):
 
     aggs = {period: agg for period, agg in results if agg and agg["days"]}
     credits_doc = build_credits(
-       fetch_credits(cust.get("account_id") or _caller_account_id(), today),
+       fetch_credits(account_id, today),
        get_json(s3_out, bucket, prefix + "credits.json"), aggs, manifest["last_available_date"], today)
     if credits_doc:
         put_json(s3_out, bucket, prefix + "credits.json", credits_doc, acl)
-    summary = build_cost_summary(aggs, manifest["last_available_date"], manifest["budget_monthly"], tag_keys, idle_total, "live")
+        summary = build_cost_summary(aggs, manifest["last_available_date"], manifest["budget_monthly"], tag_keys, idle_total, "live", organization=cust["name"], account_id=account_id)
     put_json(s3_out, bucket, prefix + "summary.json", summary, acl)
     put_json(s3_out, bucket, prefix + "manifest.json", manifest, acl)
     try:

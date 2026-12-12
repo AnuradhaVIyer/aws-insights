@@ -88,7 +88,7 @@ def previous_report():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    report = L.build_report("Sample Organisation", [ACCOUNT], results(), previous_report(), TODAY)
+    report = L.build_report("Sample Organization", [ACCOUNT], results(), previous_report(), TODAY)
     report["generated_at"] = "2026-10-04T02:00:00+00:00"
     report["series"] = [
         {"week": w, "title": t, "check_ids": ids, "gaps": gaps} for w, t, ids, gaps in SERIES

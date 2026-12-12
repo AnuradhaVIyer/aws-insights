@@ -2,7 +2,7 @@
 
 Open-source security scanner that runs inside an organization's own AWS account, evaluates 31 configuration checks across a single account, and writes JSON into the account's dashboard S3 bucket. A single HTML page, using the same visual theme as the cost dashboard, reads that JSON and renders the results. Multi-account scanning is out of scope for this version.
 
-Built as a transparent, self-hosted alternative for small teams and NGOs that want practical security checks without paid posture tools, seat licenses, or external provider hops.
+Built as a transparent, self-hosted alternative for small teams and NGOs that want practical security checks without paid posture tools, seat licenses, or external vendors.
 
 
 ## Files

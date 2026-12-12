@@ -2,6 +2,8 @@
  "schema": "1.0",
  "pillar": "security",
  "title": "Security",
+ "organization": "Sample Organization",
+ "account_id": "123456780001",
  "score": 66,
  "as_of": "2026-10-04",
  "source": "demo",
