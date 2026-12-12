@@ -10,11 +10,11 @@ AWS Insights is an independent tool and is not provided or endorsed by AWS.
 
 ## Architecture
 ![Architecture Diagram](assets/AWS-Insights-Architecture-Diagram.png)
-- **Region & Stack (`us-east-1`):** CloudFormation (`setup.yaml`) provisions the daily EventBridge schedules, Cost and Security Lambda functions, IAM roles, the dashboard S3 bucket (`<org>-aws-insights`), and—when enabled—the cost export S3 bucket (`<org>-insights-exports`).
-- **Lambda Artifacts Bucket (`<org>-lambda-artifacts`):** Created ahead of stack deployment so CloudFormation can pull `cost-lambda.zip` and `security-lambda.zip` during function creation.
-- **AWS Billing & Cost Management Data Exports (FOCUS 1.2):** Generates FOCUS 1.2 export files and writes them into `<org>-insights-exports` (typically configured in the payer/management or standalone account).
-- **EventBridge & Lambda Scanners:** Daily triggers invoke the Cost and Security Lambdas inside your AWS account using least-privilege permissions and `CONFIG_JSON`. The Cost Lambda reads FOCUS 1.2 files from `<org>-insights-exports` and writes `data/cost/` JSON reports; the Security Lambda audits account posture and writes `data/security/` JSON reports.
-- **Dashboard Bucket (`<org>-aws-insights`) & Optional CloudFront:** Holds static HTML dashboards (`index.html`, `cost-dashboard.html`, `security-dashboard.html`) alongside `data/cost/` and `data/security/` JSON outputs, optionally served over HTTPS via CloudFront.
+- **Region & Stack (`us-east-1`):** CloudFormation (`setup.yaml`) provisions the daily EventBridge schedules, Cost and Security Lambda functions, IAM roles, the dashboard S3 bucket (`aws-insights-dashboard-<ACCOUNT_ID>`), and—when enabled—the cost export S3 bucket (`aws-insights-export-<ACCOUNT_ID>`).
+- **Lambda Artifacts Bucket (`aws-insights-artifacts-<ACCOUNT_ID>`):** Created ahead of stack deployment so CloudFormation can pull `cost-lambda.zip` and `security-lambda.zip` during function creation.
+- **AWS Billing & Cost Management Data Exports (FOCUS 1.2):** Generates FOCUS 1.2 export files and writes them into `aws-insights-export-<ACCOUNT_ID>` (typically configured in the payer/management or standalone account).
+- **EventBridge & Lambda Scanners:** Daily triggers invoke the Cost and Security Lambdas inside your AWS account using least-privilege permissions and `CONFIG_JSON`. The Cost Lambda reads FOCUS 1.2 files from `aws-insights-export-<ACCOUNT_ID>` and writes `data/cost/` JSON reports; the Security Lambda audits account posture and writes `data/security/` JSON reports.
+- **Dashboard Bucket (`aws-insights-dashboard-<ACCOUNT_ID>`) & Optional CloudFront:** Holds static HTML dashboards (`index.html`, `cost-dashboard.html`, `security-dashboard.html`) alongside `data/cost/` and `data/security/` JSON outputs, optionally served over HTTPS via CloudFront.
 
 ## Layout
 
@@ -142,9 +142,9 @@ This creates `dist/cost-lambda.zip` and `dist/security-lambda.zip`. The security
 Create (or choose) an S3 bucket in the **same AWS region** where you will deploy the CloudFormation stack, and upload both zip archives **before** running CloudFormation (stack creation fails if the zip keys are missing):
 
 ```bash
-aws s3 mb s3://your-org-lambda-artifacts --region us-east-1
-aws s3 cp dist/cost-lambda.zip s3://your-org-lambda-artifacts/aws-insights/cost-lambda.zip
-aws s3 cp dist/security-lambda.zip s3://your-org-lambda-artifacts/aws-insights/security-lambda.zip
+aws s3 mb s3://aws-insights-artifacts-<ACCOUNT_ID> --region us-east-1
+aws s3 cp dist/cost-lambda.zip s3://aws-insights-artifacts-<ACCOUNT_ID>/aws-insights/cost-lambda.zip
+aws s3 cp dist/security-lambda.zip s3://aws-insights-artifacts-<ACCOUNT_ID>/aws-insights/security-lambda.zip
 ```
 
 *(Ensure the `S3Key` filenames in your CloudFormation template match `cost-lambda.zip` and `security-lambda.zip`.)*
@@ -159,12 +159,12 @@ aws cloudformation deploy \
   --stack-name aws-insights \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameter-overrides \
-    DashboardBucketName=your-org-aws-insights \
-    LambdaCodeBucket=your-org-lambda-artifacts \
+    DashboardBucketName=aws-insights-dashboard-<ACCOUNT_ID> \
+    LambdaCodeBucket=aws-insights-artifacts-<ACCOUNT_ID> \
     LambdaCodeKeyPrefix=aws-insights \
     EnableSecurity=true \
     EnableCost=true \
-    ExportBucketName=your-org-cost-exports \
+    ExportBucketName=aws-insights-export-<ACCOUNT_ID> \
     CreateExportBucket=true \
     OrganizationName="My Org" \
     MonthlyBudget=1000 \
@@ -176,9 +176,9 @@ If you prefer manual setup instead of CloudFormation, reference templates for th
 
 1. Upload `overview/index.html`, `cost/dashboard/cost-dashboard.html`, and `security/dashboard/security-dashboard.html` to the root of `DashboardBucketName`:
    ```bash
-   aws s3 cp overview/index.html s3://your-org-aws-insights/index.html
-   aws s3 cp cost/dashboard/cost-dashboard.html s3://your-org-aws-insights/cost-dashboard.html
-   aws s3 cp security/dashboard/security-dashboard.html s3://your-org-aws-insights/security-dashboard.html
+   aws s3 cp overview/index.html s3://aws-insights-dashboard-<ACCOUNT_ID>/index.html
+   aws s3 cp cost/dashboard/cost-dashboard.html s3://aws-insights-dashboard-<ACCOUNT_ID>/cost-dashboard.html
+   aws s3 cp security/dashboard/security-dashboard.html s3://aws-insights-dashboard-<ACCOUNT_ID>/security-dashboard.html
    ```
 2. In the AWS Billing and Cost Management console (payer account), create a **FOCUS 1.2** Data Export pointing to `ExportBucketName` and `ExportPrefix` (see `cost/README.md`).
 
@@ -308,14 +308,15 @@ Planned, in no fixed order:
 - Reliability pillar, followed by Operational Excellence, Performance Efficiency and Sustainability, where practical, verifiable checks exist.
 - Check definitions (title, severity, framework tags, fix steps and cost label) moved out of the Lambda into a shared file that contributors can edit. The Lambda continues to run every check and write `summary.json`.
 - Tag keys as a stack parameter, so tag coverage can be configured at deployment.
-- Cost page: show "not enough data" instead of a negative figure for the prorated-budget comparison when there is no spend, and use one wording for very small forecasts.
+- Security regions as a stack parameter (default: all enabled regions), with the scanned regions shown on the dashboard.
+- Lower memory use for large accounts: write every finding to a file during the scan, keep only counts and the first 25 examples per check in memory, and save the complete list as a downloadable file beside each scan.
 - Graceful stop for long security scans, so partial results are still written.
+- Cost page: use one wording for very small forecasts and fix the whole-dollar "trending over pace" panel.
 - Verification of the CIS, HIPAA and SOC 2 mappings against current framework wording.
 - A custom least-privilege policy to replace the AWS-managed `SecurityAudit` policy.
 - Options for reusing existing buckets when reinstalling.
 - Multi-account scanning.
 - An AWS Budgets fallback for accounts without a Data Export.
-- Lower memory use for large accounts: keep a running count and only the first 25 resources per check during a scan, instead of collecting every finding first.
 
 ## Contributing, security and licence
 

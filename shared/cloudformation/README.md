@@ -25,9 +25,9 @@ aws cloudformation deploy \
   --stack-name aws-insights \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameter-overrides \
-    DashboardBucketName=your-org-insights-dashboard \
-    LambdaCodeBucket=your-org-lambda-artifacts \
+    DashboardBucketName=aws-insights-dashboard-<ACCOUNT_ID> \
+    LambdaCodeBucket=aws-insights-artifacts-<ACCOUNT_ID> \
     EnableSecurity=true \
     EnableCost=true \
-    ExportBucketName=your-org-cost-exports \
+    ExportBucketName=aws-insights-export-<ACCOUNT_ID> \
     CreateExportBucket=true
