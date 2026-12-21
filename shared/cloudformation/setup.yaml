@@ -89,7 +89,7 @@ Parameters:
 
   EnableIdleScan:
     Type: String
-    Default: "false"
+    Default: "true"
     AllowedValues: ["true", "false"]
     Description: Include read-only resource inspection permissions for idle-resource checks.
 

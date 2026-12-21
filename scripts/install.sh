@@ -208,7 +208,7 @@ if ask_yes_no "Enable the cost dashboard?" y; then ENABLE_COST=1; fi
 if [ "$ENABLE_COST" = "1" ]; then
   echo "The Data Export can only be created from the payer (billing) account."
   if ask_yes_no "Create the daily cost Data Export automatically?" y; then CREATE_EXPORT=1; fi
-  if ask_yes_no "Include idle-resource checks (extra read-only permissions)?" n; then IDLE_SCAN=1; fi
+  if ask_yes_no "Include idle-resource checks (extra read-only permissions)?" y; then IDLE_SCAN=1; fi
 fi
 
 echo

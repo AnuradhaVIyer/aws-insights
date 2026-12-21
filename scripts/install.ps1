@@ -183,7 +183,7 @@ try {
     if ($EnableCost) {
         Write-Host 'The Data Export can only be created from the payer (billing) account.'
         $CreateExport = AskYesNo 'Create the daily cost Data Export automatically?' $true
-        $IdleScan     = AskYesNo 'Include idle-resource checks (extra read-only permissions)?' $false
+        $IdleScan     = AskYesNo 'Include idle-resource checks (extra read-only permissions)?' $true
     }
 
     Write-Host "`nHow do you want to view the dashboards?"
