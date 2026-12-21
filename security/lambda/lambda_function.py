@@ -19,7 +19,7 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 
 SCHEMA_VERSION = "1.0"
-SCORING_VERSION = 2
+SCORING_VERSION = 3
 BOTO_CFG = Config(retries={"max_attempts": 6, "mode": "standard"}, user_agent_extra="security-scanner/1.0")
 WEIGHT = {"critical": 5, "high": 3, "medium": 2, "low": 1}
 FRAMEWORKS = {"HIPAA": "HIPAA-aligned technical checks", "CIS": "CIS AWS Foundations", "SOC2": "SOC 2"}
@@ -54,7 +54,7 @@ COSTS = {
     16: _cost("$$", 2, "AWS Config is charged per item recorded and per rule evaluation.", _P + "config/pricing/"),
     17: _cost("Free", 0, "A bucket policy has no charge.", _P + "s3/pricing/"),
     18: _cost("Free", 0, "Editing IAM policies has no charge.", _P + "iam/pricing/"),
-    19: _cost("Free", 0, "Setting retention has no charge. Archiving to S3 adds storage cost.", _P + "cloudwatch/pricing/"),
+    19: _cost("$", 1, "Setting retention has no charge. Longer retention increases log storage charges, and archiving to S3 adds storage cost.", _P + "cloudwatch/pricing/"),
     20: _cost("Free", 0, "The first budgets are free. Extra budgets have a small daily charge.", _P + "aws-cost-management/aws-budgets/pricing/"),
     21: _cost("Free", 0, "Deleting keys has no charge.", _P + "iam/pricing/"),
     22: _cost("Free", 0, "Requiring IMDSv2 has no charge.", _P + "ec2/pricing/"),
@@ -783,17 +783,23 @@ def scan_account(acct_id, regions_cfg, workers=6, retention_days=90):
 
 # ---------------------------------------------------------------- report
 
-def account_score(res, only=None):
-    total = got = 0
+def score_counts(res, only=None):
+    """Returns (applicable, passed). Each check is worth one mark, whatever its severity.
+    Checks that could not run, are not applicable, or are optional and failing (service off) are left out."""
+    applicable = passed = 0
     for cid, r in res.items():
         if r["status"] in ("error", "na") or (only and cid not in only):
             continue
         if cid in OPTIONAL_IDS and r["status"] == "fail":
             continue
-        w = WEIGHT[CHECKS[cid]["severity"]]
-        total += w
-        got += w if r["status"] == "pass" else 0
-    return round(100 * got / total) if total else None
+        applicable += 1
+        passed += 1 if r["status"] == "pass" else 0
+    return applicable, passed
+
+
+def account_score(res, only=None):
+    applicable, passed = score_counts(res, only)
+    return round(100 * passed / applicable) if applicable else None
 
 
 def mean_score(values):
@@ -871,6 +877,22 @@ def build_report(customer, accounts, results, previous, today):
     ]
     open_f = [f for f in findings if f["status"] == "open"]
     sev_count = {s: sum(1 for f in open_f if CHECKS[f["check_id"]]["severity"] == s) for s in WEIGHT}
+    check_rows = []
+    for c in CATALOG:
+        states = [results[a["id"]][c["id"]]["status"] for a in accounts]
+        if "fail" in states:
+            st = "optional" if c["id"] in OPTIONAL_IDS else "fail"
+        elif "error" in states:
+            st = "error"
+        elif all(x == "na" for x in states):
+            st = "na"
+        else:
+            st = "pass"
+        check_rows.append({"check_id": c["id"], "status": st})
+        
+    counts = [score_counts(results[a["id"]]) for a in accounts]
+    applicable_n = sum(c[0] for c in counts)
+    passed_n = sum(c[1] for c in counts)
     return {
         "schema": SCHEMA_VERSION,
         "scoring_version": SCORING_VERSION,
@@ -884,10 +906,14 @@ def build_report(customer, accounts, results, previous, today):
             "fixed_recent": sum(1 for f in findings if f["status"] == "fixed"),
             "checks_not_run": len(errors),
             "not_applicable": sum(1 for a in accounts for r in results[a["id"]].values() if r["status"] == "na"),
+            "applicable": applicable_n,
+            "passed": passed_n,
+            "failed": applicable_n - passed_n,
         },
         "frameworks": fw_rows,
         "accounts": acct_rows,
         "catalog": CATALOG,
+        "check_status": check_rows,
         "findings": findings,
         "errors": errors[:50],
     }
@@ -915,18 +941,20 @@ def build_summary(report, link="security-dashboard.html", source="live"):
         headline = f"{s['critical']} critical and {s['high']} high findings open"
     else:
         headline = "No critical or high findings open"
-    breakdown = [{"label": f["name"], "value": "n/a" if f["score"] is None else f"{f['score']}%"} for f in report["frameworks"]]
-    breakdown.append({"label": "Checks not run", "value": str(s["checks_not_run"])})
-    breakdown.append({"label": "Not applicable", "value": str(s.get("not_applicable", 0))})
+    not_scored = len(report["catalog"]) - s["applicable"]
+    breakdown = [{"label": "Checks passed", "value": f"{s['passed']} of {s['applicable']}"}]
+    breakdown += [{"label": f["name"], "value": "n/a" if f["score"] is None else f"{f['score']}%"} for f in report["frameworks"]]
     return {
         "schema": SCHEMA_VERSION, "pillar": "security", "title": "Security", "organization": report["organization"],
         "account_id": (report.get("accounts") or [{}])[0].get("id"),
         "score": s["score"], "as_of": report["scan_date"], "source": source, "headline": headline,
         "metrics": [
-            {"label": "Open findings", "value": str(s["open"])},
+            {"label": "Passed", "value": str(s["passed"])},
+            {"label": "Failed", "value": str(s["failed"])},
+            {"label": "Optional (off)", "value": str(not_scored - s.get("not_applicable", 0) - s["checks_not_run"])},
+            {"label": "Not applicable", "value": str(s.get("not_applicable", 0))},
             {"label": "Critical", "value": str(s["critical"])},
             {"label": "High", "value": str(s["high"])},
-            {"label": "Fixed recently", "value": str(s["fixed_recent"])},
         ],
         "breakdown": breakdown, "link": link,
     }

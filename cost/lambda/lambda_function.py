@@ -57,6 +57,7 @@ EBS_PRICE = {"gp3": 0.08, "gp2": 0.10, "io1": 0.125, "io2": 0.125, "st1": 0.045,
 EIP_MONTHLY = 3.60
 LB_MONTHLY = 16.20
 MIN_SPEND = 1.0  # projected spend below this gives no score
+MIN_PARTS = 2  # a score needs at least this many measurable parts
 
 # ---------------------------------------------------------------- helpers
 
@@ -477,19 +478,19 @@ def clamp(x, lo=0.0, hi=1.0):
 
 def money(x):
     if x == 0:
-        return "$0"
+        return "$0.00"
     if abs(x) < 0.005:
         return "<$0.01"
     sign = "-" if x < 0 else ""
     x = abs(x)
-    return f"{sign}${x:,.2f}" if x < 1 else f"{sign}${x:,.0f}"
+    return f"{sign}${x:,.2f}" if x < 1000 else f"{sign}${x:,.0f}"
 
 def _caller_account_id():
     return boto3.client("sts", config=BOTO_CFG).get_caller_identity()["Account"]
 
 def build_cost_summary(period_aggs, last_date, budget, tag_keys, idle_total, source, link="cost-dashboard.html", organization=None, account_id=None):
-    """Cost score out of 100: budget pace (40), idle waste (30), tag coverage (30).
-    A part that cannot be measured (no budget, no idle scan, no tag keys) is left out and the rest is rescaled."""
+    """Cost score out of 100: the average of budget pace, idle waste and tag coverage, each scored 0 to 100.
+    A part that cannot be measured (no budget, no idle scan, no tag keys) is left out and the rest is averaged."""
     d = datetime.strptime(last_date, "%Y-%m-%d").date()
     agg = period_aggs.get(last_date[:7])
     mtd = sum(c[0] for day in agg["days"].values() for e in day.values() for c in e["cells"].values()) if agg else 0.0
@@ -511,23 +512,23 @@ def build_cost_summary(period_aggs, last_date, budget, tag_keys, idle_total, sou
     headline = "Not enough data yet"
     if enough and budget:
         ratio = projected / budget
-        parts.append({"label": "Budget pace", "max": 40, "earned": 40 * clamp((1.3 - ratio) / 0.3),
+        parts.append({"label": "Budget pace", "max": 100, "earned": 100 * min(1.0, 1 / ratio),
                       "note": f"Projected {ratio * 100:.0f}% of budget"})
         metrics.append({"label": "Monthly budget", "value": money(budget)})
         headline = (f"On track: projected {money(projected)} against a {money(budget)} budget" if ratio <= 1
                     else f"Over pace: projected {money(projected)} against a {money(budget)} budget")
     if enough and idle_total is not None:
         share = idle_total / projected
-        parts.append({"label": "Idle waste", "max": 30, "earned": 30 * clamp((0.10 - share) / 0.09),
+        parts.append({"label": "Idle waste", "max": 100, "earned": 100 * clamp(1 - share),
                       "note": f"Idle resources are {share * 100:.1f}% of spend"})
         metrics.append({"label": "Idle resources", "value": f"{money(idle_total)} a month"})
     if enough and tag_keys and total30:
         coverage = tagged30 / total30
-        parts.append({"label": "Tag coverage", "max": 30, "earned": 30 * clamp((coverage - 0.50) / 0.45),
+        parts.append({"label": "Tag coverage", "max": 100, "earned": 100 * coverage,
                       "note": f"{coverage * 100:.0f}% of spend fully tagged"})
         metrics.append({"label": "Tagged spend", "value": f"{coverage * 100:.0f}%"})
     max_total = sum(p["max"] for p in parts)
-    score = round(100 * sum(p["earned"] for p in parts) / max_total) if max_total else None
+    score = round(100 * sum(p["earned"] for p in parts) / max_total) if max_total and len(parts) >= MIN_PARTS else None
     return {
         "schema": SCHEMA_VERSION, "pillar": "cost", "title": "Cost Optimization",
         "score": score, "as_of": last_date, "source": source, "headline": headline, "metrics": metrics,
