@@ -4,14 +4,26 @@
  "title": "Security",
  "organization": "Sample Organization",
  "account_id": "123456780001",
- "score": 66,
+ "score": 63,
  "as_of": "2026-10-04",
  "source": "demo",
- "headline": "1 critical and 3 high findings open",
+ "headline": "1 critical and 2 high findings open",
  "metrics": [
   {
-   "label": "Open findings",
-   "value": "13"
+   "label": "Passed",
+   "value": "17"
+  },
+  {
+   "label": "Failed",
+   "value": "10"
+  },
+  {
+   "label": "Optional (off)",
+   "value": "1"
+  },
+  {
+   "label": "Not applicable",
+   "value": "3"
   },
   {
    "label": "Critical",
@@ -19,33 +31,25 @@
   },
   {
    "label": "High",
-   "value": "3"
-  },
-  {
-   "label": "Fixed recently",
-   "value": "6"
+   "value": "2"
   }
  ],
  "breakdown": [
   {
+   "label": "Checks passed",
+   "value": "17 of 27"
+  },
+  {
    "label": "HIPAA-aligned technical checks",
-   "value": "75%"
+   "value": "76%"
   },
   {
    "label": "CIS AWS Foundations",
-   "value": "69%"
+   "value": "67%"
   },
   {
    "label": "SOC 2",
-   "value": "65%"
-  },
-  {
-   "label": "Checks not run",
-   "value": "0"
-  },
-  {
-   "label": "Not applicable",
-   "value": "0"
+   "value": "62%"
   }
  ],
  "link": "security-dashboard.html"

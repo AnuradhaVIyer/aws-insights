@@ -1,34 +1,33 @@
 {
  "schema": "1.0",
- "scoring_version": 2,
+ "scoring_version": 3,
  "generated_at": "2026-10-04T02:00:00+00:00",
  "scan_date": "2026-10-04",
  "organization": "Sample Organization",
  "summary": {
-  "score": 66,
-  "open": 13,
+  "score": 63,
+  "open": 11,
   "critical": 1,
-  "high": 3,
-  "medium": 6,
+  "high": 2,
+  "medium": 5,
   "low": 3,
   "fixed_recent": 6,
   "checks_not_run": 0,
-  "not_applicable": 0
+  "not_applicable": 3,
+  "applicable": 27,
+  "passed": 17,
+  "failed": 10
  },
  "frameworks": [
   {
    "key": "HIPAA",
    "name": "HIPAA-aligned technical checks",
-   "score": 75,
-   "checks_total": 24,
-   "checks_clean": 17,
+   "score": 76,
+   "checks_total": 21,
+   "checks_clean": 16,
    "failing": [
     {
      "check_id": 6,
-     "accounts": 1
-    },
-    {
-     "check_id": 26,
      "accounts": 1
     },
     {
@@ -37,10 +36,6 @@
     },
     {
      "check_id": 17,
-     "accounts": 1
-    },
-    {
-     "check_id": 24,
      "accounts": 1
     },
     {
@@ -62,7 +57,7 @@
   {
    "key": "CIS",
    "name": "CIS AWS Foundations",
-   "score": 69,
+   "score": 67,
    "checks_total": 18,
    "checks_clean": 12,
    "failing": [
@@ -96,9 +91,9 @@
   {
    "key": "SOC2",
    "name": "SOC 2",
-   "score": 65,
-   "checks_total": 24,
-   "checks_clean": 14,
+   "score": 62,
+   "checks_total": 21,
+   "checks_clean": 13,
    "failing": [
     {
      "check_id": 6,
@@ -113,19 +108,11 @@
      "accounts": 1
     },
     {
-     "check_id": 26,
-     "accounts": 1
-    },
-    {
      "check_id": 3,
      "accounts": 1
     },
     {
      "check_id": 17,
-     "accounts": 1
-    },
-    {
-     "check_id": 24,
      "accounts": 1
     },
     {
@@ -153,11 +140,11 @@
   {
    "id": "123456780001",
    "name": "Sample Organization",
-   "score": 66,
-   "open": 13,
+   "score": 63,
+   "open": 11,
    "critical": 1,
-   "high": 3,
-   "medium": 6,
+   "high": 2,
+   "medium": 5,
    "low": 3
   }
  ],
@@ -605,9 +592,9 @@
     "Archive older logs to S3"
    ],
    "cost": {
-    "label": "Free",
-    "level": 0,
-    "note": "Setting retention has no charge. Archiving to S3 adds storage cost.",
+    "label": "$",
+    "level": 1,
+    "note": "Setting retention has no charge. Longer retention increases log storage charges, and archiving to S3 adds storage cost.",
     "url": "https://aws.amazon.com/cloudwatch/pricing/",
     "reviewed": "2026-12-08"
    },
@@ -898,6 +885,132 @@
    "optional": false
   }
  ],
+ "check_status": [
+  {
+   "check_id": 1,
+   "status": "pass"
+  },
+  {
+   "check_id": 2,
+   "status": "pass"
+  },
+  {
+   "check_id": 3,
+   "status": "fail"
+  },
+  {
+   "check_id": 4,
+   "status": "pass"
+  },
+  {
+   "check_id": 5,
+   "status": "pass"
+  },
+  {
+   "check_id": 6,
+   "status": "fail"
+  },
+  {
+   "check_id": 7,
+   "status": "pass"
+  },
+  {
+   "check_id": 8,
+   "status": "fail"
+  },
+  {
+   "check_id": 9,
+   "status": "pass"
+  },
+  {
+   "check_id": 10,
+   "status": "pass"
+  },
+  {
+   "check_id": 11,
+   "status": "pass"
+  },
+  {
+   "check_id": 12,
+   "status": "fail"
+  },
+  {
+   "check_id": 13,
+   "status": "pass"
+  },
+  {
+   "check_id": 14,
+   "status": "pass"
+  },
+  {
+   "check_id": 15,
+   "status": "fail"
+  },
+  {
+   "check_id": 16,
+   "status": "pass"
+  },
+  {
+   "check_id": 17,
+   "status": "fail"
+  },
+  {
+   "check_id": 18,
+   "status": "pass"
+  },
+  {
+   "check_id": 19,
+   "status": "fail"
+  },
+  {
+   "check_id": 20,
+   "status": "fail"
+  },
+  {
+   "check_id": 21,
+   "status": "pass"
+  },
+  {
+   "check_id": 22,
+   "status": "fail"
+  },
+  {
+   "check_id": 23,
+   "status": "pass"
+  },
+  {
+   "check_id": 24,
+   "status": "na"
+  },
+  {
+   "check_id": 25,
+   "status": "pass"
+  },
+  {
+   "check_id": 26,
+   "status": "na"
+  },
+  {
+   "check_id": 27,
+   "status": "pass"
+  },
+  {
+   "check_id": 28,
+   "status": "optional"
+  },
+  {
+   "check_id": 29,
+   "status": "na"
+  },
+  {
+   "check_id": 30,
+   "status": "pass"
+  },
+  {
+   "check_id": 31,
+   "status": "fail"
+  }
+ ],
  "findings": [
   {
    "check_id": 6,
@@ -940,20 +1053,6 @@
    ],
    "regions": [
     "eu-central-1",
-    "us-east-1"
-   ],
-   "first_seen": "2026-08-02",
-   "fixed_on": null
-  },
-  {
-   "check_id": 26,
-   "account_id": "123456780001",
-   "status": "open",
-   "resources": 1,
-   "resource_ids": [
-    "us-east-1:orders-webhook-01"
-   ],
-   "regions": [
     "us-east-1"
    ],
    "first_seen": "2026-08-02",
@@ -1003,22 +1102,6 @@
    ],
    "regions": [],
    "first_seen": "2026-08-02",
-   "fixed_on": null
-  },
-  {
-   "check_id": 24,
-   "account_id": "123456780001",
-   "status": "open",
-   "resources": 2,
-   "resource_ids": [
-    "us-east-1:orders-table-01",
-    "eu-central-1:orders-table-02"
-   ],
-   "regions": [
-    "eu-central-1",
-    "us-east-1"
-   ],
-   "first_seen": "2026-08-16",
    "fixed_on": null
   },
   {

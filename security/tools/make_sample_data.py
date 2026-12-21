@@ -12,7 +12,8 @@ TODAY = date(2026, 10, 4)
 OUT = os.path.join(HERE, "..", "sample-data")
 
 ACCOUNT = {"id": "123456780001", "name": "Sample Organization"}
-FAIL = {3: 6, 6: 1, 8: 2, 12: 1, 15: 2, 17: 2, 19: 4, 20: 1, 22: 3, 24: 2, 26: 1, 28: 1, 31: 1}
+FAIL = {3: 6, 6: 1, 8: 2, 12: 1, 15: 2, 17: 2, 19: 4, 20: 1, 22: 3, 28: 1, 31: 1}
+NA = {24, 26, 29}
 FIXED = [
     (5, "2026-09-12"),
     (2, "2026-09-18"),
@@ -66,6 +67,9 @@ def results():
     res = {}
     for cid in L.CHECKS:
         n = FAIL.get(cid, 0)
+        if cid in NA:
+            res[cid] = {"status": "na", "count": 0, "resources": [], "error": None}
+            continue
         res[cid] = {"status": "fail" if n else "pass", "count": n, "resources": fake_ids(cid, min(n, 25)), "error": None}
     return {ACCOUNT["id"]: res}
 

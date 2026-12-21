@@ -2,7 +2,7 @@
  "schema": "1.0",
  "pillar": "cost",
  "title": "Cost Optimization",
- "score": 84,
+ "score": 91,
  "as_of": "2026-09-24",
  "source": "demo",
  "headline": "Over pace: projected $12,279 against a $12,000 budget",
@@ -17,7 +17,7 @@
   },
   {
    "label": "Idle resources",
-   "value": "$60 a month"
+   "value": "$60.00 a month"
   },
   {
    "label": "Tagged spend",
@@ -27,17 +27,17 @@
  "breakdown": [
   {
    "label": "Budget pace",
-   "value": "37 of 40",
+   "value": "98 of 100",
    "note": "Projected 102% of budget"
   },
   {
    "label": "Idle waste",
-   "value": "30 of 30",
+   "value": "100 of 100",
    "note": "Idle resources are 0.5% of spend"
   },
   {
    "label": "Tag coverage",
-   "value": "17 of 30",
+   "value": "76 of 100",
    "note": "76% of spend fully tagged"
   }
  ],
