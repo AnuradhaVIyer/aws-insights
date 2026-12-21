@@ -107,6 +107,21 @@
   .meter-readout{text-align:center; margin-top:-6px;}
   .meter-readout .val{font-family:var(--mono); font-size:30px; font-weight:700; color:var(--purple);}
   .meter-readout .lbl{font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.06em; margin-top:2px;}
+  .meter-readout .counts{font-family:var(--mono); font-size:11px; color:var(--text-dim); margin-top:6px; white-space:pre-line;}
+  .meter-readout .counts.link{cursor:pointer; text-decoration:underline dotted;}
+  .btn-toggle{font-family:var(--mono); font-size:12px; font-weight:600; padding:8px 14px; border-radius:var(--radius); border:1px solid var(--border); background:var(--panel); color:var(--text); cursor:pointer;}
+  .btn-toggle:hover{border-color:var(--purple);}
+  #passBtn{display:block; margin:0 auto;}
+  .tick{color:var(--good); font-weight:700; margin-right:6px;}
+  #passWrap, #passPanel{width:100%; box-sizing:border-box;}
+  .pass-scroll{overflow-x:auto;}
+  .pass-table{width:100%; border-collapse:collapse; font-size:13px; min-width:640px;}
+  .pass-table th{text-align:left; font-family:var(--mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--text-faint); padding:8px 10px; border-bottom:1px solid var(--border);}
+  .pass-table td{padding:10px; border-bottom:1px solid var(--border); vertical-align:top;}
+  .pass-table tr.group td{font-family:var(--mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--text-faint); background:var(--panel-2); border-bottom:1px solid var(--border);}
+  .pass-table td.svc{font-family:var(--mono); font-size:11px; color:var(--text-dim); white-space:nowrap;}
+  .pass-table td.fw{font-size:12px; color:var(--text-dim);}
+  .pass-table td.res{font-size:12px; color:var(--text-dim); white-space:nowrap;}
   .meter-tick{font-family:var(--mono); font-size:10px; fill:var(--text-faint);}
 
   .stat-strip{display:flex; flex-direction:column;}
@@ -281,6 +296,7 @@
       <div class="meter-readout">
         <div class="val" id="meterVal">0%</div>
         <div class="lbl" id="meterLbl">security score</div>
+        <div class="counts" id="meterCounts"></div>
       </div>
     </div>
     <div class="stat-strip" id="statStrip"></div>
@@ -312,11 +328,24 @@
       <select id="fReg" class="filter-select"><option value="all">All</option></select></div>
     <div class="grp"><label class="filter-label" for="fFw">Framework</label>
       <select id="fFw" class="filter-select"><option value="all">All</option></select></div>
-    <div class="grp"><label class="filter-label" for="fStt">Status</label>
-      <select id="fStt" class="filter-select"><option value="open">Open</option><option value="fixed">Fixed</option><option value="all">All</option></select>
+    <div class="grp"><label class="filter-label" for="fStt">Show</label>
+      <select id="fStt" class="filter-select"><option value="open">Open (failing)</option><option value="fixed">Fixed (now passing)</option><option value="all">All findings</option></select>
   </div>
   <div class="count-note" id="countNote"></div>
   <div class="service-grid" id="findGrid"><div class="load-state">Loading scan results…</div></div>
+
+  <div id="passWrap" style="margin-top:20px; display:none;">
+    <button class="btn-toggle" id="passBtn" type="button"></button>
+    <div class="trend-panel" id="passPanel" style="margin-top:12px; display:none;">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">All checks</div>
+          <div class="panel-sub">each check is worth one mark; passed checks earn it</div>
+        </div>
+      </div>
+      <div id="passBody"></div>
+    </div>
+  </div>
 
   <div class="trend-panel" id="notRunPanel" style="margin-top:20px; display:none;">
     <div class="panel-head">
@@ -402,7 +431,7 @@ function renderHero(){
   const s = D.summary;
   const prev = H.length>1 ? H[H.length-2] : null;
   let change = {num:'n/a', delta:'no earlier scan', dir:'flat'};
-  if(prev && s.score!=null && prev.score!=null){
+  if(prev && s.score!=null && prev.score!=null && prev.v===D.scoring_version){
     const diff = s.score - prev.score;
     change = {num:(diff>0?'+':'')+diff+' pts', delta:'vs. scan of '+fmtShort(prev.date), dir: diff>0?'good':diff<0?'bad':'flat'};
   }
@@ -410,7 +439,7 @@ function renderHero(){
   $('orgName').textContent = [D.organization || D.customer, acct ? 'Account '+acct : ''].filter(Boolean).join(' · ');
   $('statStrip').innerHTML = `
     <div class="stat-group">
-      <div class="stat-group-label">Open findings</div>
+      <div class="stat-group-label">Open findings · ${s.open}${s.failed!=null && s.open>s.failed ? ' ('+s.failed+' failed, '+(s.open-s.failed)+' optional)' : ''}</div>
       <div class="stat-group-row c4">
         ${statCard('Critical', s.critical, s.critical?'needs attention':'none open', s.critical?'bad':'flat', s.critical?'var(--danger)':'')}
         ${statCard('High', s.high, s.high?'fix soon':'none open', 'flat', s.high?'var(--warn)':'')}
@@ -423,10 +452,15 @@ function renderHero(){
       <div class="stat-group-row c3">
         ${statCard('Score change', change.num, change.delta, change.dir)}
         ${statCard('Fixed recently', s.fixed_recent, 'last 30 days', s.fixed_recent?'good':'flat')}
-        ${statCard('Checks not run', s.checks_not_run, s.checks_not_run?'see below':(s.not_applicable?s.not_applicable+' not applicable':'all checks ran'), s.checks_not_run?'bad':'flat')}
+        ${statCard('Checks not run', s.checks_not_run, s.checks_not_run?'see below':'all checks ran', s.checks_not_run?'bad':'flat')}
       </div>
     </div>`;
-  $('meterLbl').textContent = 'security score · '+s.open+' open finding'+(s.open===1?'':'s');
+    const totalChecks = (D.catalog||[]).length;
+    const notScored = s.applicable==null ? 0 : totalChecks - s.applicable;
+    $('meterLbl').textContent = 'security score · '+totalChecks+' checks';
+    const naN = s.not_applicable||0, notRunN = s.checks_not_run||0, optN = Math.max(0, notScored - naN - notRunN);
+    $('meterCounts').textContent = s.applicable==null ? '' : [s.passed+' passed', s.failed+' failed', optN ? optN+' optional (off)' : '', naN ? naN+' not applicable' : '', notRunN ? notRunN+' could not run' : ''].filter(Boolean).join(' · ');
+    $('meterCounts').title = 'Each check counts the same. Score = passed ÷ (passed + failed). Not scored: not applicable, could not run, or an optional service that is off.';
   drawMeter(s.score);
 }
 
@@ -558,8 +592,41 @@ function renderNotRun(){
   $('notRunBody').innerHTML = D.errors.map(e=>`<div class="idle-row"><span class="idle-type-badge">${esc((cat[e.check_id]||{}).service||'')}</span><span class="idle-id">${esc((cat[e.check_id]||{}).name||e.check_id)}</span><span class="idle-detail">${esc(e.message)}</span></div>`).join('');
 }
 
+let passOpen = false;
+function setPassOpen(open){
+  passOpen = open;
+  $('passPanel').style.display = open ? 'block' : 'none';
+  const n = (D.check_status||[]).filter(r=>r.status==='pass').length;
+  $('passBtn').textContent = (open ? 'Hide passed checks' : 'Show passed checks') + ' (' + n + ')';
+}
+function renderPassed(){
+  const rows = D.check_status;
+  if(!rows){ $('passWrap').style.display='none'; $('meterCounts').classList.remove('link'); $('meterCounts').onclick=null; return; }
+  $('passWrap').style.display = 'block';
+  const order = {critical:0, high:1, medium:2, low:3};
+  const group = st => rows.filter(r=>r.status===st).map(r=>cat[r.check_id]).filter(Boolean)
+    .sort((a,b)=>(order[a.severity]-order[b.severity]) || a.name.localeCompare(b.name));
+  const fixedOn = {};
+  D.findings.filter(f=>f.status==='fixed' && f.fixed_on).forEach(f=>{ if(!fixedOn[f.check_id] || f.fixed_on>fixedOn[f.check_id]) fixedOn[f.check_id]=f.fixed_on; });
+  const tr = (c, result, tick) => `<tr><td>${tick?'<span class="tick">✓</span>':''}${esc(c.name)}</td><td class="svc">${esc(c.service)}</td><td><span class="sev ${c.severity}">${SEV[c.severity]}</span></td><td class="fw">${esc(c.frameworks.map(k=>FW[k]||k).join(', '))}</td><td class="res">${esc(result)}</td></tr>`;
+  const section = (title, list, resultFn, tick) => list.length ? `<tr class="group"><td colspan="5">${esc(title)} (${list.length})</td></tr>` + list.map(c=>tr(c, resultFn(c), tick)).join('') : '';
+  $('passBody').innerHTML = `<div class="pass-scroll"><table class="pass-table">
+    <colgroup><col style="width:36%"><col style="width:11%"><col style="width:11%"><col style="width:24%"><col style="width:18%"></colgroup>
+    <thead><tr><th>Check</th><th>Service</th><th>Severity</th><th>Frameworks</th><th>Result</th></tr></thead>
+    <tbody>` +
+    section('Passed: none of these problems were found', group('pass'), c=>fixedOn[c.id] ? 'Fixed on '+fmtShort(fixedOn[c.id]) : 'Not found', true) +
+    section('Not applicable, left out of the score', group('na'), ()=>'Nothing to check') +
+    section('Optional and switched off, left out of the score', group('optional'), ()=>'Switched off, not scored') +
+    `</tbody></table></div>`;
+  $('passBtn').onclick = () => setPassOpen(!passOpen);
+  const mc = $('meterCounts');
+  mc.classList.add('link');
+  mc.onclick = () => { setPassOpen(true); $('passWrap').scrollIntoView({behavior:'smooth', block:'start'}); };
+  setPassOpen(passOpen);
+}
+
 function renderAll(){
-  renderBanner(); renderHero(); renderTrend(); renderFrameworks(); renderFindings(); renderNotRun();
+  renderBanner(); renderHero(); renderTrend(); renderFrameworks(); renderFindings(); renderPassed(); renderNotRun();
 }
 
 // ---------- Load ----------

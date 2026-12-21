@@ -381,7 +381,7 @@ themeToggle.addEventListener('click', ()=>{
 // ---------- Config ----------
 function usd(x){
   const n = Number(x) || 0, a = Math.abs(n), sign = n < 0 ? '-' : '';
-  if(a === 0) return '$0';
+  if(a === 0) return '$0.00';
   if(a < 0.005) return '<$0.01';
   if(a < 1000) return sign + '$' + a.toFixed(2);
   return sign + '$' + Math.round(a).toLocaleString('en-US');
