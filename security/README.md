@@ -110,15 +110,38 @@ To run only for specific entries in your config, invoke with `{"accounts": ["Org
 | 30 | Security Hub not enabled | Medium | No hub in the region. Optional service |
 | 31 | Public entry points without WAF | Medium | Internet-facing Application Load Balancers and CloudFront distributions without a web ACL |
 
-Scores are severity-weighted (critical 5, high 3, medium 2, low 1; total weight 82 when all 31 checks apply). A check that cannot run due to missing permissions is left out of the score and listed under checks that could not run in the dashboard. Optional checks (28 and 30) are left out of the score while they report a finding.
+### Framework tags
+
+Each check carries tags for the frameworks it relates to: HIPAA-aligned, CIS and SOC 2. The CIS tags follow the CIS AWS Foundations Benchmark. The HIPAA and SOC 2 tags are this project's own mapping and are not an official mapping. A tag means the check relates to that framework. It does not mean an account complies with it, and the HIPAA-aligned view is not a certification of HIPAA compliance.
+
+## How the score is calculated
+
+Each check is worth one mark. A check either passes (1 mark) or fails (0 marks), and its severity does not change that.
+
+```
+score = checks passed ÷ checks that apply × 100
+```
+
+The score is rounded to the nearest whole number. Severity is shown as a label and a filter, and the dashboard lists open critical and high findings separately, so a high score does not hide a serious finding.
+
+A check is left out of both numbers when it is:
+
+- **Not applicable.** There is nothing in the account to examine, for example no DynamoDB tables.
+- **Could not run.** A permission is missing or the service returned an error. It is listed under "Checks that could not run".
+- **Optional and switched off.** GuardDuty (check 28) and Security Hub (check 30) are optional. While the service is off, the check appears as an open finding marked Optional and is not scored. Once the service is enabled in every scanned region, the check passes and is scored.
+
+Example from the demo data: 31 checks, 1 optional check switched off, leaves 30 that apply. 18 pass and 12 fail, so the score is 18 ÷ 30 × 100 = 60. Each failed check costs the same, 1 ÷ 30 of the score, which is about 3.3 points.
+
+The overview page and the dashboard use the same figure.
+
 
 ## Not applicable checks and scoring version
 
 Checks 22 to 27, 29, and 31 report "not applicable" when there are no matching resources in the account (for example, no DynamoDB tables). Check 29 also reports "not applicable" when GuardDuty is not enabled in any scanned region. Those checks are excluded from the score rather than counted as passes, and their count is shown in the dashboard.
 
-Each report and each history entry includes `scoring_version` / `v`. When the check catalog or scoring changes, the dashboard flags the date under the trend chart so earlier scores are not compared directly as if identical.
+Each report and each history entry includes `scoring_version` / `v`. The current scoring version is 3, in which every check counts equally. Version 2 weighted checks by severity. When the check catalog or scoring changes, the dashboard flags the date under the trend chart so earlier scores are not compared directly as if identical.
 
-The framework cards count only checks that ran. Checks that are not applicable, checks that could not run, and optional services that are switched off are left out of both numbers. Optional findings are listed separately as "not scored".
+The framework cards use the same rule as the main score: passed checks divided by checks that apply, for the checks carrying that framework's tag. Checks that are not applicable, checks that could not run, and optional services that are switched off are left out of both numbers. Optional findings are listed separately as "not scored".
 
 ## Optional services and cost to fix
 
@@ -142,6 +165,12 @@ The dashboard shows a cost chip beside each finding and a "Cost to fix" panel in
 ## Demo-only data
 
 Demo scan files can include a `series` section mapping checks to weeks of a 12-week series and listing topic `gaps` where checks are not yet implemented. The Lambda does not write `series`, and `security-dashboard.html` only links to `series.html` when that section is present.
+
+## Counts and passed checks
+
+Under the score, the dashboard shows how it was reached, for example "15 passed · 11 failed · 2 optional (off) · 3 not applicable", which add up to the 31 checks. Optional (off) means GuardDuty or Security Hub is switched off. Optional checks, checks that are not applicable and checks that could not run are not scored. These figures are written to the report as `summary.passed`, `summary.failed` and `summary.not_applicable`.
+
+The "Show passed checks" button opens a table of all 31 checks with their result: passed, not applicable, or optional and switched off. A passed check is one where the problem named in its title was not found. Checks fixed in the last 30 days are marked with the fix date. The per-check results are written to the report as `check_status`, with one entry per check and a status of `pass`, `fail`, `optional`, `na` or `error`.
 
 ## Overview summary
 

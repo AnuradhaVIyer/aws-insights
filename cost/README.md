@@ -26,7 +26,6 @@ Built as a self-hosted option for small teams and NGOs that want daily cost visi
 
 Cost data is read from S3 only. No Cost Explorer API is called, so no per-request Cost Explorer API charges apply, and no AI calls are made. Credit balances are read from the AWS Billing API (`billing:GetCredits`).
 
-Credit balances are read from the AWS Billing API (`billing:GetCredits`), which carries no per-request charge.
 
 ## Changes to the demo dashboard
 
@@ -45,13 +44,15 @@ The dashboard page is the demo page with six adjustments; when viewing demo data
 
 You can provision the dashboard bucket, IAM role, Lambda function, daily schedule, and optional export bucket together using the CloudFormation setup template (or configure resources directly in your account). The Data Export itself is created in the console (step 1).
 
+In the policies below, replace the capitalized placeholders with your own values: `EXPORT_BUCKET` is the name of the export bucket, `EXPORT_PREFIX` is the folder inside it (for example `cost-exports`), `DASHBOARD_BUCKET` is the name of the dashboard bucket, and `PAYER_ACCOUNT_ID` is the ID of the account that creates the export. In a single account, this is your own account ID.
+
 ### 1. Create the Data Export
 
 In the payer (management) account, open Billing and Cost Management, then Data Exports, and create a standard export with these settings:
 
 | Setting | Value |
 |---|---|
-| Table | FOCUS 1.0 with AWS columns |
+| Table | FOCUS 1.2 with AWS columns |
 | Time granularity | Daily |
 | Format and compression | Text or CSV, GZIP (Parquet is also supported, see Lambda configuration) |
 | File versioning | Overwrite existing data export file |
@@ -82,6 +83,8 @@ AWS requires a bucket policy allowing the export service to write. Template:
   }]
 }
 ```
+
+Replace `PAYER_ACCOUNT_ID` with the ID of the account that creates the export. In a single account, this is your own account ID.
 
 Tags appear in exported rows only after they are activated as cost allocation tags in Billing and Cost Management.
 
@@ -159,7 +162,7 @@ Schedule: EventBridge daily schedule (`rate(1 day)` in the setup template). To r
 
 | File | Content |
 |---|---|
-| `summary.json` | Cost score (0 to 100), headline, key metrics, and score breakdown for the overview page (`index.html`). Budget pace 40, idle waste 30, tag coverage 30 (rescaled when parts are unmeasured) |
+| `summary.json` | Cost score (0 to 100), headline, key metrics, and score breakdown for the overview page (`index.html`). Average of budget pace, idle waste and tag coverage, each out of 100 (parts that cannot be measured are left out) |
 | `manifest.json` | `source`, `first_month`, `last_available_date`, `budget_monthly`, `generated_at`, plus `months`, `regions`, and `tags` used by the filters |
 | `cost-data-YYYY-MM.json` | One object per day, with services and a `breakdown` of region and tag cells holding `BilledCost` |
 | `resource-splits.json` | Share of each service's cost by usage type over the last 30 days |
@@ -167,9 +170,49 @@ Schedule: EventBridge daily schedule (`rate(1 day)` in the setup template). To r
 
 Field names match the existing demo files.
 
+## How the cost score is calculated
+
+The cost score is out of 100. It is the simple average of three parts, and each part is scored from 0 to 100. The parts count equally.
+
+### Where the numbers come from
+
+| Figure | Source |
+|---|---|
+| Spend | The FOCUS 1.2 Data Export in the export bucket, read by the cost Lambda |
+| Month-end forecast | Spend so far this month ÷ days elapsed × days in the month |
+| Monthly budget | `budget_monthly` in the configuration (the `MonthlyBudget` stack parameter) |
+| Idle resources | The idle scan enabled with `idle_scan`, with an estimated monthly cost |
+| Required tags | `tag_keys` in the configuration |
+
+### The three parts
+
+| Part | Calculation | Example |
+|---|---|---|
+| Budget pace | 100 when the forecast is at or under the budget. Above the budget: budget ÷ forecast × 100. | Forecast $12,279, budget $12,000: 12,000 ÷ 12,279 × 100 = 98 |
+| Idle waste | 100 minus the idle resources' share of the forecast spend, as a percentage. | Idle $60 against a $12,279 forecast is 0.5%, so 100 − 0.5 = 100 (rounded) |
+| Tag coverage | The share of the last 30 days of spend, in dollars, on billing lines that carry all required tag keys. | 76% of spend fully tagged scores 76 |
+
+Tag coverage is measured in dollars of spend. It is not a count of services or resources.
+
+Budget pace is the reverse of how much of the budget is used: a forecast at 102% of the budget scores 98. A forecast at 120% scores 83, and at 200% scores 50.
+
+### Example
+
+Budget pace 98, idle waste 100 and tag coverage 76 give (98 + 100 + 76) ÷ 3 = 91, shown as 91.
+
+### When there is not enough data
+
+- A part that cannot be measured is left out, and the score is the average of the remaining parts. This applies when no budget is set, no idle scan is available, or no tag keys are configured. A score needs at least two measurable parts. With fewer, the cost page shows "No score" and the cost pillar is left out of the overall score.
+- When the forecast spend is below USD 1, the cost page shows "Not enough data yet" and no score. The cost pillar is then left out of the overall score on the overview page.
+- Amounts below USD 1 are shown as they are, for example $0.05. Zero is shown as $0.00.
+
+### Status labels
+
+80 and above is Good, 60 to 79 is Fair, and below 60 is Needs attention.
+
 ## Behavior notes
 
-- Cost uses `BilledCost` from the export, rounded to cents, so totals include taxes and credits unless excluded via `exclude_charge_categories`.
+- Cost uses `BilledCost` from the export. Charges, credits and net are kept as separate figures, and small amounts keep their decimals (stored to four decimal places). Charge categories such as Tax can be left out with `exclude_charge_categories`.
 - The current day is excluded by default because it is incomplete; `last_available_date` is typically yesterday.
 - Missing tag values become `(untagged)`, and the tag filter always offers `(untagged)` for every configured tag key. Tag keys normalize case, `user_` / `user:` prefixes, and `-` vs `_`.
 - Common services use short labels (such as EC2, RDS, S3); other services strip leading `Amazon` or `AWS` prefixes.
