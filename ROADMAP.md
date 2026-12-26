@@ -1,20 +1,39 @@
 # Roadmap
 
-Planned, in no fixed order:
+Planned features, in no fixed order.
 
-- One-click install through a Launch Stack button, with the scripted install as the second route. The first release supports `us-east-1` only.
-- Tested guided install and uninstall scripts, with durations recorded from real-account runs.
-- Reliability pillar, followed by Operational Excellence, Performance Efficiency and Sustainability, where practical, verifiable checks exist.
-- Check definitions (title, severity, framework tags, fix steps and cost label) moved out of the Lambda into a shared file that contributors can edit. The Lambda continues to run every check and write `summary.json`.
-- Tag keys as a stack parameter, so tag coverage can be configured at deployment.
-- Security regions as a stack parameter (default: all enabled regions), with the scanned regions shown on the dashboard.
-- Lower memory use for large accounts: write resource lists to a file during the scan, keep only counts and a few examples per check in memory, and save the complete list beside each scan.
-- Graceful stop for long security scans, so partial results are still written.
-- Cost page: use one wording for very small forecasts and fix the whole-dollar "trending over pace" panel.
-- Verification of the CIS, HIPAA and SOC 2 mappings against current framework wording.
-- A custom least-privilege policy to replace the AWS-managed `SecurityAudit` policy.
-- Options for reusing existing buckets when reinstalling.
-- Multi-account scanning.
-- An AWS Budgets fallback for accounts without a Data Export.
-- Configurable minimum spend for the cost score (pending community feedback).
-- Long-term data retention: fixed history and score trends kept permanently (every scan for two years, then one point per month), with detailed scan and cost files moved to S3 archive storage after two years.
+## Installation
+
+- One-click install using a "Launch Stack" button. The install script stays as a second option. The first release works only in the `us-east-1` region.
+- Test the install and uninstall scripts on real AWS accounts and note how long they take.
+- Allow existing S3 buckets to be used again when reinstalling.
+
+## New areas to check
+
+- Add Reliability checks, followed by Operational Excellence, Performance Efficiency and Sustainability, where something can be checked reliably.
+
+## Security
+
+- Let users choose which AWS regions to scan (default: all enabled regions), and show them on the dashboard.
+- Handle large accounts: use less memory while scanning and save the full list of affected resources to a file.
+- If a scan is running out of time, save the results collected so far.
+- Confirm that the CIS, HIPAA and SOC 2 labels on each check match the current standards.
+- Give the scanner only the AWS permissions it needs, in place of the broader AWS `SecurityAudit` policy.
+- Scan several AWS accounts together.
+
+## Cost
+
+- Let users choose, during installation, which resource tags are required.
+- Show very small forecast amounts in the same way everywhere.
+- Fix the "trending over pace" panel, which shows whole dollars only.
+- Use AWS Budgets data for accounts that have no billing export.
+- Let users set the minimum spend needed for a cost score (waiting for user feedback).
+
+## Data storage
+
+- Keep the fixed history and score trends permanently. Trends show every scan for two years, then one point per month.
+- After two years, move detailed scan and cost files to lower-cost S3 archive storage.
+
+## For contributors
+
+- Move the check details (name, severity, standards, fix steps and cost note) into a separate file, so they can be edited without changing the scanner code.
