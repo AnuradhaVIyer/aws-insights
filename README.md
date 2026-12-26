@@ -10,6 +10,8 @@ The code, including the Lambda scanners, is open source, and the public demo rep
 
 AWS Insights is an independent tool and is not provided or endorsed by AWS.
 
+**[View the live demo](https://anuradhaviyer.github.io/aws-insights-demo/)** (sample data)
+
 ## Architecture
 ![Architecture Diagram](assets/AWS-Insights-Architecture-Diagram.png)
 - **Region & Stack (`us-east-1`):** CloudFormation (`setup.yaml`) provisions the daily EventBridge schedules, Cost and Security Lambda functions, IAM roles, the dashboard S3 bucket (`aws-insights-dashboard-<ACCOUNT_ID>`), and—when enabled—the cost export S3 bucket (`aws-insights-export-<ACCOUNT_ID>`).
@@ -58,7 +60,7 @@ dashboard-bucket/
 ├── security-dashboard.html
 └── data/
     ├── cost/        summary.json, manifest.json, cost-data-YYYY-MM.json, resource-splits.json, idle-resources.json
-    └── security/    summary.json, security-manifest.json, security-YYYY-MM-DD.json
+    └── security/    summary.json, security-manifest.json, security-YYYY-MM-DD.json, history.json
 ```
 
 The demo repository adds `series.html`, a companion page for the 12-week security series, and uses the exact same folder layout so the dashboards behave identically in demo and live deployments.
@@ -313,22 +315,7 @@ Single-account test procedures are in `docs/`: `SOP-COST-001-single-account-test
 
 ## Roadmap
 
-Planned, in no fixed order:
-
-- One-click install through a Launch Stack button, with the scripted install as the second route. The first release supports `us-east-1` only.
-- Tested guided install and uninstall scripts, with durations recorded from real-account runs.
-- Reliability pillar, followed by Operational Excellence, Performance Efficiency and Sustainability, where practical, verifiable checks exist.
-- Check definitions (title, severity, framework tags, fix steps and cost label) moved out of the Lambda into a shared file that contributors can edit. The Lambda continues to run every check and write `summary.json`.
-- Tag keys as a stack parameter, so tag coverage can be configured at deployment.
-- Security regions as a stack parameter (default: all enabled regions), with the scanned regions shown on the dashboard.
-- Lower memory use for large accounts: write every finding to a file during the scan, keep only counts and the first 25 examples per check in memory, and save the complete list as a downloadable file beside each scan.
-- Graceful stop for long security scans, so partial results are still written.
-- Cost page: use one wording for very small forecasts and fix the whole-dollar "trending over pace" panel.
-- Verification of the CIS, HIPAA and SOC 2 mappings against current framework wording.
-- A custom least-privilege policy to replace the AWS-managed `SecurityAudit` policy.
-- Options for reusing existing buckets when reinstalling.
-- Multi-account scanning.
-- An AWS Budgets fallback for accounts without a Data Export.
+Planned features are listed in [ROADMAP.md](ROADMAP.md).
 
 ## Contributing, security and license
 

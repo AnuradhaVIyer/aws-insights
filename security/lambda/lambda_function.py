@@ -139,7 +139,7 @@ CATALOG = [
            "Add a bucket policy that denies requests when aws:SecureTransport is false"),
     _check(18, "IAM policies with wildcard admin access", "high", "IAM", "HCS",
            "Full-access policies break least privilege and magnify any compromise.",
-           "Find policies that allow all actions on all resources|Replace them with scoped permissions|Use IAM Access Analyzer to guide tightening"),
+            "Remove full access|Grant only what is needed|Keep one admin with MFA"),
     _check(19, "Log retention is too short", "low", "CloudWatch", "HS",
            "Log groups kept for less than the required minimum (90 days, or 365 days when HIPAA is in scope) leave gaps for investigations and audits.",
            "Set log group retention to at least 90 days, or 365 days when HIPAA is in scope|Archive older logs to S3"),
@@ -376,15 +376,38 @@ def iam_checks(creds):
         return [] if strong else ["password policy below baseline"]
 
     def wildcard():
-        found = []
-        for page in iam.get_paginator("list_policies").paginate(Scope="Local", OnlyAttached=True):
-            for pol in page["Policies"]:
-                doc = iam.get_policy_version(PolicyArn=pol["Arn"], VersionId=pol["DefaultVersionId"])["PolicyVersion"]["Document"]
-                if any(
-                    s.get("Effect") == "Allow" and "*" in as_list(s.get("Action")) and "*" in as_list(s.get("Resource"))
+        pages = list(iam.get_paginator("get_account_authorization_details").paginate())
+
+        def access(doc):
+            if doc_allows_all(doc):
+                return {"full access"}
+            return {a.split(":")[0].lower()
                     for s in statements(doc)
-                ):
-                    found.append(pol["PolicyName"])
+                    if s.get("Effect") == "Allow" and "*" in as_list(s.get("Resource"))
+                    for a in as_list(s.get("Action")) if a.endswith(":*")}
+
+        managed = {pol["Arn"]: access(ver["Document"])
+                   for page in pages for pol in page["Policies"]
+                   for ver in pol["PolicyVersionList"] if ver["IsDefaultVersion"]}
+        kinds = (
+            ("user", "UserDetailList", "UserName", "UserPolicyList"),
+            ("group", "GroupDetailList", "GroupName", "GroupPolicyList"),
+            ("role", "RoleDetailList", "RoleName", "RolePolicyList"),
+        )
+        found = []
+        for page in pages:
+            for kind, items, name_key, inline_key in kinds:
+                for item in page[items]:
+                    if item.get("Path", "").startswith("/aws-service-role/"):
+                        continue
+                    wide = set()
+                    for p in item.get("AttachedManagedPolicies", []):
+                        wide |= managed.get(p["PolicyArn"], set())
+                    for p in item.get(inline_key, []):
+                        wide |= access(p["PolicyDocument"])
+                    if wide:
+                        shown = ["full access"] if "full access" in wide else sorted(wide)
+                        found.append(f"{kind} {item[name_key]} ({', '.join(shown)})")
         return found
 
     def root_keys():
@@ -775,7 +798,7 @@ def scan_account(acct_id, regions_cfg, workers=6, retention_days=90):
         results[cid] = {
             "status": status,
             "count": len(found[cid]),
-            "resources": found[cid][:25],
+            "resources": found[cid],
             "error": errors.get(cid),
         }
     return results
@@ -805,6 +828,44 @@ def account_score(res, only=None):
 def mean_score(values):
     values = [v for v in values if v is not None]
     return round(sum(values) / len(values)) if values else None
+
+
+def resource_key(cid, label):
+    # checks 18 and 29 add details that can change between scans
+    if cid == 18:
+        return label.split(" (")[0]
+    if cid == 29:
+        return label.split(":")[0]
+    return label
+
+
+def update_history(history, previous, results, today_s):
+    if history is None:
+        history = {"open": {}, "fixed": []}
+        for f in (previous or {}).get("findings", []):
+            if f["status"] == "open":
+                history["open"][f"{f['check_id']}|{f['account_id']}"] = {
+                    resource_key(f["check_id"], r): [r, f["first_seen"]] for r in f["resource_ids"]
+                }
+    for acct_id, checks in results.items():
+        for cid, r in checks.items():
+            slot = f"{cid}|{acct_id}"
+            before = history["open"].get(slot, {})
+            now = {}
+            for label in r["resources"]:
+                k = resource_key(cid, label)
+                now[k] = [label, before.get(k, [label, today_s])[1]]
+            if r.get("error"):
+                history["open"][slot] = {**before, **now}
+                continue
+            if not (r["status"] == "na" and cid in DROP_WHEN_NA):
+                history["fixed"] += [
+                    {"check_id": cid, "account_id": acct_id, "resource": label,
+                     "open_since": since, "fixed_on": today_s}
+                    for k, (label, since) in before.items() if k not in now
+                ]
+            history["open"][slot] = now
+    return history
 
 
 def build_report(customer, accounts, results, previous, today):
@@ -1048,6 +1109,8 @@ def run_customer(cfg, cust):
     today = datetime.now(timezone.utc).date()
     report = build_report(cust["name"], accounts, results, previous, today)
     report["settings"] = {"log_retention_days": retention}
+    history = update_history(get_json(s3, out["bucket"], prefix + "history.json"), previous, results, report["scan_date"])
+    put_json(s3, out["bucket"], prefix + "history.json", history, out.get("acl"))
     filename = f"security-{today.isoformat()}.json"
     acl = out.get("acl")
     put_json(s3, out["bucket"], prefix + filename, report, acl)

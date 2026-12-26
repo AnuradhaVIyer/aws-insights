@@ -564,9 +564,9 @@
    ],
    "why": "Full-access policies break least privilege and magnify any compromise.",
    "fix": [
-    "Find policies that allow all actions on all resources",
-    "Replace them with scoped permissions",
-    "Use IAM Access Analyzer to guide tightening"
+    "Remove full access",
+    "Grant only what is needed",
+    "Keep one admin with MFA"
    ],
    "cost": {
     "label": "Free",
@@ -1018,7 +1018,7 @@
    "status": "open",
    "resources": 1,
    "resource_ids": [
-    "acme-public-assets-01"
+    "acme-public-assets"
    ],
    "regions": [],
    "first_seen": "2026-08-16",
@@ -1030,9 +1030,9 @@
    "status": "open",
    "resources": 3,
    "resource_ids": [
-    "us-east-1:i-0a1b2c3d4e5f-01",
-    "eu-central-1:i-0a1b2c3d4e5f-02",
-    "ap-south-1:i-0a1b2c3d4e5f-03"
+    "us-east-1:i-0a1b2c3d4e5f6a7b8",
+    "eu-central-1:i-07c8d9e0f1a2b3c4d",
+    "ap-south-1:i-0b5c6d7e8f9a0b1c2"
    ],
    "regions": [
     "ap-south-1",
@@ -1048,8 +1048,8 @@
    "status": "open",
    "resources": 2,
    "resource_ids": [
-    "us-east-1:sg-0a1b2c-01",
-    "eu-central-1:sg-0a1b2c-02"
+    "us-east-1:sg-0a1b2c3d4e5f6a7b8",
+    "eu-central-1:sg-09f8e7d6c5b4a3f21"
    ],
    "regions": [
     "eu-central-1",
@@ -1064,12 +1064,12 @@
    "status": "open",
    "resources": 6,
    "resource_ids": [
-    "svc-deploy-01",
-    "svc-deploy-02",
-    "svc-deploy-03",
-    "svc-deploy-04",
-    "svc-deploy-05",
-    "svc-deploy-06"
+    "svc-deploy (key 1)",
+    "ci-pipeline (key 1)",
+    "backup-job (key 1)",
+    "reports-app (key 1)",
+    "priya.s (key 2)",
+    "rahul.k (key 1)"
    ],
    "regions": [],
    "first_seen": "2026-09-06",
@@ -1081,8 +1081,8 @@
    "status": "open",
    "resources": 2,
    "resource_ids": [
-    "us-east-1:vpc-0a1b2c-01",
-    "eu-central-1:vpc-0a1b2c-02"
+    "us-east-1:vpc-0a1b2c3d4e5f6a7b8",
+    "eu-central-1:vpc-0f9e8d7c6b5a43210"
    ],
    "regions": [
     "eu-central-1",
@@ -1097,8 +1097,8 @@
    "status": "open",
    "resources": 2,
    "resource_ids": [
-    "acme-logs-01",
-    "acme-logs-02"
+    "acme-app-logs",
+    "acme-donor-reports"
    ],
    "regions": [],
    "first_seen": "2026-08-02",
@@ -1124,7 +1124,7 @@
    "status": "open",
    "resources": 1,
    "resource_ids": [
-    "us-east-1:acme-public-alb-01"
+    "us-east-1:acme-public-alb"
    ],
    "regions": [
     "us-east-1"
@@ -1138,10 +1138,10 @@
    "status": "open",
    "resources": 4,
    "resource_ids": [
-    "us-east-1:/aws/lambda/fn-01",
-    "eu-central-1:/aws/lambda/fn-02",
-    "ap-south-1:/aws/lambda/fn-03",
-    "us-east-1:/aws/lambda/fn-04"
+    "us-east-1:/aws/lambda/send-receipts",
+    "eu-central-1:/aws/lambda/resize-images",
+    "ap-south-1:/aws/lambda/nightly-backup",
+    "us-east-1:/aws/apigateway/public-api"
    ],
    "regions": [
     "ap-south-1",
@@ -1157,7 +1157,7 @@
    "status": "open",
    "resources": 1,
    "resource_ids": [
-    "us-east-1:vpc-0d1e2f-01"
+    "us-east-1:vpc-0d1e2f3a4b5c6d7e8"
    ],
    "regions": [
     "us-east-1"
@@ -1171,7 +1171,7 @@
    "status": "open",
    "resources": 1,
    "resource_ids": [
-    "no budgets defined-01"
+    "no budgets defined"
    ],
    "regions": [],
    "first_seen": "2026-09-13",

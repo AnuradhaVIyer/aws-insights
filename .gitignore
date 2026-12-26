@@ -10,3 +10,4 @@ __pycache__/
 hits*.txt
 cost-out.json
 security-out.json
+sec-out.json

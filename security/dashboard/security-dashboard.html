@@ -115,6 +115,15 @@
   .tick{color:var(--good); font-weight:700; margin-right:6px;}
   #passWrap, #passPanel{width:100%; box-sizing:border-box;}
   .pass-scroll{overflow-x:auto;}
+  .tab-bar{display:flex; gap:4px; flex-wrap:wrap; margin:0 0 14px; border-bottom:2px solid var(--purple);}
+  .tab-bar .btn-toggle{border-bottom:none; border-radius:12px 12px 0 0; background:var(--panel); color:var(--text-dim); padding:10px 16px;}
+  .tab-bar .btn-toggle:hover{color:var(--text);}
+  .tab-bar .btn-toggle.active{background:var(--purple); border-color:var(--purple); color:#fff;}
+  #passBtn.btn-toggle, #fixedBtn.btn-toggle{display:none;}
+  .pass-table th{cursor:pointer; white-space:nowrap;}
+  .pass-table th::after{content:" \2195";}
+  .pass-table th[data-dir="asc"]::after{content:" \2191";}
+  .pass-table th[data-dir="desc"]::after{content:" \2193";}
   .pass-table{width:100%; border-collapse:collapse; font-size:13px; min-width:640px;}
   .pass-table th{text-align:left; font-family:var(--mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--text-faint); padding:8px 10px; border-bottom:1px solid var(--border);}
   .pass-table td{padding:10px; border-bottom:1px solid var(--border); vertical-align:top;}
@@ -316,7 +325,12 @@
   <div class="service-grid" id="fwGrid"></div>
   <div class="avail-note" style="margin-top:10px;" id="fwNote"></div>
 
-  <div class="section-label">Findings — click to expand</div>
+  <div class="section-label">Checks</div>
+  <div class="tab-bar" id="tabBar">
+    <button class="btn-toggle" type="button" data-tab="find">Findings</button>
+    <button class="btn-toggle" type="button" data-tab="pass">Passed checks</button>
+    <button class="btn-toggle" type="button" data-tab="fixed">Fixed history</button>
+  </div>
   <div class="filter-bar">
     <div class="grp"><label class="filter-label" for="fSev">Severity</label>
       <select id="fSev" class="filter-select">
@@ -329,9 +343,9 @@
     <div class="grp"><label class="filter-label" for="fFw">Framework</label>
       <select id="fFw" class="filter-select"><option value="all">All</option></select></div>
     <div class="grp"><label class="filter-label" for="fStt">Show</label>
-      <select id="fStt" class="filter-select"><option value="open">Open (failing)</option><option value="fixed">Fixed (now passing)</option><option value="all">All findings</option></select>
-  </div>
+      <select id="fStt" class="filter-select"><option value="open">Open (failing)</option><option value="fixed">Fixed (now passing)</option><option value="all">All findings</option></select></div>
   <div class="count-note" id="countNote"></div>
+  </div>
   <div class="service-grid" id="findGrid"><div class="load-state">Loading scan results…</div></div>
 
   <div id="passWrap" style="margin-top:20px; display:none;">
@@ -344,6 +358,15 @@
         </div>
       </div>
       <div id="passBody"></div>
+    </div>
+  </div>
+
+  <div id="fixedPanel" style="margin-top:20px; display:none; text-align:center;">
+    <button class="btn-toggle" id="fixedBtn" type="button"></button>
+    <div class="trend-panel" id="fixedBox" style="margin-top:12px; display:none; text-align:left;">
+      <div class="panel-title">Fixed history</div>
+      <div class="panel-sub">resources that are no longer failing, newest first</div>
+      <div id="fixedBody" class="pass-scroll" style="max-height:420px; overflow:auto;"></div>
     </div>
   </div>
 
@@ -386,7 +409,8 @@ const fmtDate = d => d ? new Date(d+'T00:00:00Z').toLocaleDateString('en-GB',{da
 const fmtShort = d => d ? new Date(d+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}) : '';
 const css = name => getComputedStyle(document.body).getPropertyValue(name).trim();
 
-let M = null, D = null, H = [], cat = {}, trendChart = null;
+let M = null, D = null, H = [], FX = [], cat = {}, trendChart = null;
+const ACCOUNT_CHECKS = [1, 5, 10, 20, 21];
 const state = {sev:'all', svc:'all', reg:'all', fw:'all', stt:'open'};
 
 async function getJSON(path){
@@ -560,9 +584,11 @@ function renderFindings(){
   if(!list.length){ $('findGrid').innerHTML = '<div class="empty-state">No findings match these filters.</div>'; return; }
   $('findGrid').innerHTML = list.map(f=>{
     const c = cat[f.check_id];
-    const since = f.status==='fixed' ? `fixed ${fmtShort(f.fixed_on)}` : `${f.resources} resource${f.resources===1?'':'s'} · open since ${fmtShort(f.first_seen)}`;
+    const since = f.status==='fixed' ? `fixed ${fmtShort(f.fixed_on)}` : `${ACCOUNT_CHECKS.includes(f.check_id) ? 'account-wide' : `${f.resources} resource${f.resources===1?'':'s'}`} · open since ${fmtShort(f.first_seen)}`;
     const more = f.resources>f.resource_ids.length ? `<div>and ${f.resources-f.resource_ids.length} more</div>` : '';
-    const res = (f.status==='open' && f.resource_ids.length) ? `<div class="dd-title">Affected resources</div><div class="res-list">${f.resource_ids.map(r=>`<div>${esc(r)}</div>`).join('')}${more}</div>` : '';
+    const bad = (f.status==='open' && f.resource_ids.length && !ACCOUNT_CHECKS.includes(f.check_id)) ? `<div class="dd-title">Affected resources</div><div class="res-list">${f.resource_ids.map(r=>`<div>${esc(r)}</div>`).join('')}${more}</div>` : '';
+    const done = FX.filter(x=>x.check_id===f.check_id && x.account_id===f.account_id);
+    const res = bad + (done.length ? `<div class="dd-title">Fixed</div><div class="res-list">${done.map(x=>`<div>${ACCOUNT_CHECKS.includes(x.check_id) ? '' : esc(x.resource)+', '}${esc(fmtDate(x.fixed_on))}</div>`).join('')}</div>` : '');
     return `<div class="svc-card" data-expand="1">
       <div class="svc-top">
         <div style="flex:1; min-width:0;">
@@ -625,8 +651,94 @@ function renderPassed(){
   setPassOpen(passOpen);
 }
 
+let fixedOpen = false;
+function setFixedOpen(open){
+  fixedOpen = open;
+  $('fixedBox').style.display = open ? 'block' : 'none';
+  $('fixedBtn').textContent = (open ? 'Hide fixed history' : 'Show fixed history') + ' (' + FX.length + ')';
+}
+
+function renderFixed(){
+  $('fixedPanel').style.display = FX.length ? 'block' : 'none';
+  $('fixedBtn').onclick = () => setFixedOpen(!fixedOpen);
+  setFixedOpen(fixedOpen);
+  const rows = FX.slice().sort((a,b)=>b.fixed_on.localeCompare(a.fixed_on)).map(x=>
+    `<tr><td class="res">${esc(fmtDate(x.fixed_on))}</td><td>${esc(cat[x.check_id] ? cat[x.check_id].name : x.check_id)}</td><td class="svc" style="white-space:normal; word-break:break-all;">${ACCOUNT_CHECKS.includes(x.check_id) ? 'Account-wide' : esc(x.resource)}</td><td class="res">${esc(fmtDate(x.open_since))}</td></tr>`).join('');
+  $('fixedBody').innerHTML = `<table class="pass-table"><thead><tr><th>Fixed on</th><th>Check</th><th>Resource</th><th>Open since</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+let tab = 'find';
+function showTab(t){
+  tab = t;
+  document.querySelector('.filter-bar').style.display = t==='find' ? '' : 'none';
+  $('findGrid').style.display = t==='find' ? '' : 'none';
+  $('passWrap').style.display = t==='pass' ? 'block' : 'none';
+  $('fixedPanel').style.display = t==='fixed' ? 'block' : 'none';
+  if(t==='pass' && D.check_status) setPassOpen(true);
+  if(t==='fixed'){
+    setFixedOpen(true);
+    if(!FX.length) $('fixedBody').innerHTML = '<div class="empty-state">Nothing fixed yet.</div>';
+  }
+  $('tabBar').querySelectorAll('button').forEach(b=>b.classList.toggle('active', b.dataset.tab===t));
+}
+function updateTabs(){
+  const counts = {find: D.findings.filter(f=>f.status==='open').length,
+                  pass: (D.check_status||[]).filter(r=>r.status==='pass').length,
+                  fixed: FX.length};
+  const names = {find:'Findings', pass:'Passed checks', fixed:'Fixed history'};
+  $('tabBar').querySelectorAll('button').forEach(b=>{
+    b.textContent = `${names[b.dataset.tab]} (${counts[b.dataset.tab]})`;
+    b.onclick = () => showTab(b.dataset.tab);
+  });
+  $('fwGrid').addEventListener('click', ()=>showTab('find'));
+  if(D.check_status) $('meterCounts').onclick = () => { showTab('pass'); $('tabBar').scrollIntoView({behavior:'smooth'}); };
+  showTab(tab);
+}
+
+function sortKey(td){
+  const sev = td.querySelector('.sev');
+  if(sev) return ['critical','high','medium','low'].findIndex(s=>sev.classList.contains(s));
+  const text = td.textContent.replace('✓','').trim();
+  const d = text.match(/^(\d{1,2}) (\w{3})\w* (\d{4})$/);
+  if(d) return Date.parse(`${d[2]} ${d[1]}, ${d[3]}`);
+  const fx = text.match(/^Fixed on (\d{1,2}) (\w{3})/);
+  if(fx){
+    const scan = Date.parse(D.scan_date), year = new Date(scan).getUTCFullYear();
+    let t = Date.parse(`${fx[2]} ${fx[1]}, ${year}`);
+    if(t > scan + 86400000) t = Date.parse(`${fx[2]} ${fx[1]}, ${year-1}`);
+    return -t;
+  }
+  if(text==='Not found') return 1;
+  if(text.startsWith('Switched off')) return 2;
+  if(text==='Nothing to check') return 3;
+  return text.toLowerCase();
+}
+document.addEventListener('click', e=>{
+  const th = e.target.closest('.pass-table th');
+  if(!th) return;
+  const table = th.closest('table'), i = th.cellIndex;
+  const dir = th.dataset.dir==='asc' ? 'desc' : 'asc';
+  table.querySelectorAll('th').forEach(h=>delete h.dataset.dir);
+  th.dataset.dir = dir;
+  const groups = [[]];
+  [...table.tBodies[0].rows].forEach(r=>{
+    if(r.classList.contains('group')) groups.push([r]);
+    else groups[groups.length-1].push(r);
+  });
+  groups.forEach(rows=>{
+    if(rows.length && rows[0].classList.contains('group')) table.tBodies[0].append(rows.shift());
+    rows.sort((a,b)=>{
+      const x = sortKey(a.cells[i]), y = sortKey(b.cells[i]);
+      const c = x<y ? -1 : x>y ? 1 : 0;
+      return dir==='asc' ? c : -c;
+    });
+    table.tBodies[0].append(...rows);
+  });
+});
+
 function renderAll(){
-  renderBanner(); renderHero(); renderTrend(); renderFrameworks(); renderFindings(); renderPassed(); renderNotRun();
+  renderFixed();
+  renderBanner(); renderHero(); renderTrend(); renderFrameworks(); renderFindings(); renderPassed(); renderNotRun(); updateTabs();
 }
 
 // ---------- Load ----------
@@ -639,6 +751,7 @@ async function load(){
   M = await getJSON(DATA_DIR+'/security-manifest.json');
   D = await getJSON(DATA_DIR+'/'+M.latest);
   H = M.history || [];
+  FX = (await getJSON(DATA_DIR+'/history.json').catch(()=>({fixed:[]}))).fixed;
   cat = {}; D.catalog.forEach(c=>cat[c.id]=c);
   $('seriesLink').style.display = (D.series && D.series.length) ? '' : 'none';
   const live = M.source && M.source!=='demo';

@@ -1,5 +1,7 @@
 # AWS security and compliance scanner
 
+**[View the security demo](https://anuradhaviyer.github.io/aws-insights-demo/security-dashboard.html)** (sample data)
+
 Open-source security scanner that runs inside an organization's own AWS account, evaluates 31 configuration checks across a single account, and writes JSON into the account's dashboard S3 bucket. A single HTML page, using the same visual theme as the cost dashboard, reads that JSON and renders the results. Multi-account scanning is out of scope for this version.
 
 Built as a transparent, self-hosted alternative for small teams and NGOs that want practical security checks without paid posture tools, seat licenses, or external vendors.
@@ -16,13 +18,14 @@ Built as a transparent, self-hosted alternative for small teams and NGOs that wa
 | `tools/make_sample_data.py` | Generates demo JSON using the same report builder as the Lambda. |
 | `data/security/security-manifest.json` | Stored in the dashboard bucket. Index of scans and score history, updated on each run. |
 | `data/security/security-YYYY-MM-DD.json` | Stored in the dashboard bucket. Full results of a single scan. |
+| `data/security/history.json` | Stored in the dashboard bucket. Failing resources and the fixed history. |
 
 ## Flow
 
 1. EventBridge triggers the Lambda on its schedule (`rate(1 day)` in the setup template).
 2. The Lambda uses its local execution role to inspect account and regional security configuration.
 3. It evaluates the 31 checks, compares against the prior scan, and calculates scores.
-4. It writes `security-YYYY-MM-DD.json`, updates `security-manifest.json`, and updates `summary.json` in `data/security/`.
+4. It writes `security-YYYY-MM-DD.json`, updates `security-manifest.json`, and updates `summary.json` and `history.json` in `data/security/`.
 5. It sends an optional "dashboard updated" email if configured.
 
 All scoring happens in the Lambda; the dashboard HTML contains no scoring logic.
@@ -95,7 +98,7 @@ To run only for specific entries in your config, invoke with `{"accounts": ["Org
 | 15 | VPC flow logs disabled | Medium | VPC without a flow log |
 | 16 | AWS Config not enabled | Medium | Region without an active configuration recorder |
 | 17 | S3 buckets accept non-HTTPS requests | Medium | No bucket policy denying requests without secure transport |
-| 18 | Wildcard admin IAM policies | High | Attached customer managed policy allowing all actions on all resources |
+| 18 | IAM access that is too broad | High | A user, group or role allowed all actions, or every action of a service such as `s3:*`, on all resources |
 | 19 | Log retention too short | Low | Log group retention under 90 days, or under 365 days when `hipaa_in_scope` is `true` in configuration |
 | 20 | No budget alerts | Low | No budgets defined |
 | 21 | Root account access keys | Critical | Account summary shows a root access key |
@@ -171,6 +174,10 @@ Demo scan files can include a `series` section mapping checks to weeks of a 12-w
 Under the score, the dashboard shows how it was reached, for example "15 passed · 11 failed · 2 optional (off) · 3 not applicable", which add up to the 31 checks. Optional (off) means GuardDuty or Security Hub is switched off. Optional checks, checks that are not applicable and checks that could not run are not scored. These figures are written to the report as `summary.passed`, `summary.failed` and `summary.not_applicable`.
 
 The "Show passed checks" button opens a table of all 31 checks with their result: passed, not applicable, or optional and switched off. A passed check is one where the problem named in its title was not found. Checks fixed in the last 30 days are marked with the fix date. The per-check results are written to the report as `check_status`, with one entry per check and a status of `pass`, `fail`, `optional`, `na` or `error`.
+
+## Fixed history
+
+Each scan is compared with the previous one. A resource that is no longer failing is added to `history.json` with the date it was first seen failing and the date it was found fixed. Entries are kept permanently and shown under "Show fixed history". A deleted resource is also listed as fixed. Nothing is marked as fixed for a check that reported an error. Account-wide checks (1, 5, 10, 20 and 21) show no resource name.
 
 ## Overview summary
 

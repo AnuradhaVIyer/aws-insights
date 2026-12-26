@@ -1,0 +1,47 @@
+{
+ "open": {},
+ "fixed": [
+  {
+   "check_id": 5,
+   "account_id": "123456780001",
+   "resource": "password policy below baseline",
+   "open_since": "2026-08-20",
+   "fixed_on": "2026-09-12"
+  },
+  {
+   "check_id": 2,
+   "account_id": "123456780001",
+   "resource": "dev-user",
+   "open_since": "2026-08-20",
+   "fixed_on": "2026-09-18"
+  },
+  {
+   "check_id": 10,
+   "account_id": "123456780001",
+   "resource": "no multi-region trail",
+   "open_since": "2026-08-20",
+   "fixed_on": "2026-09-26"
+  },
+  {
+   "check_id": 14,
+   "account_id": "123456780001",
+   "resource": "us-east-1:orders-key",
+   "open_since": "2026-08-20",
+   "fixed_on": "2026-09-30"
+  },
+  {
+   "check_id": 18,
+   "account_id": "123456780001",
+   "resource": "user ops-user (AdministratorAccess)",
+   "open_since": "2026-08-20",
+   "fixed_on": "2026-10-01"
+  },
+  {
+   "check_id": 13,
+   "account_id": "123456780001",
+   "resource": "us-east-1:management-trail",
+   "open_since": "2026-08-20",
+   "fixed_on": "2026-10-02"
+  }
+ ]
+}

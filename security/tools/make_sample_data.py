@@ -51,7 +51,26 @@ SERIES = [
 REGIONS = ["us-east-1", "eu-central-1", "ap-south-1"]
 
 
+NAMES = {
+    3: ["svc-deploy (key 1)", "ci-pipeline (key 1)", "backup-job (key 1)",
+        "reports-app (key 1)", "priya.s (key 2)", "rahul.k (key 1)"],
+    6: ["acme-public-assets"],
+    8: ["us-east-1:sg-0a1b2c3d4e5f6a7b8", "eu-central-1:sg-09f8e7d6c5b4a3f21"],
+    12: ["us-east-1:vpc-0d1e2f3a4b5c6d7e8"],
+    15: ["us-east-1:vpc-0a1b2c3d4e5f6a7b8", "eu-central-1:vpc-0f9e8d7c6b5a43210"],
+    17: ["acme-app-logs", "acme-donor-reports"],
+    19: ["us-east-1:/aws/lambda/send-receipts", "eu-central-1:/aws/lambda/resize-images",
+         "ap-south-1:/aws/lambda/nightly-backup", "us-east-1:/aws/apigateway/public-api"],
+    20: ["no budgets defined"],
+    22: ["us-east-1:i-0a1b2c3d4e5f6a7b8", "eu-central-1:i-07c8d9e0f1a2b3c4d",
+         "ap-south-1:i-0b5c6d7e8f9a0b1c2"],
+    31: ["us-east-1:acme-public-alb"],
+}
+
+
 def fake_ids(cid, n):
+    if cid in NAMES:
+        return NAMES[cid][:n]
     if BASE.get(cid) in REGIONS:
         return [BASE[cid]] * n
     ids = []
@@ -131,6 +150,13 @@ def main():
         json.dump(manifest, fh, indent=1)
     with open(os.path.join(OUT, "summary.json"), "w", encoding="utf-8") as fh:
         json.dump(L.build_summary(report, source="demo"), fh, indent=1)
+    names = {2: "dev-user", 5: "password policy below baseline", 10: "no multi-region trail",
+             13: "us-east-1:management-trail", 14: "us-east-1:orders-key",
+             18: "user ops-user (AdministratorAccess)"}
+    fixed = [{"check_id": cid, "account_id": ACCOUNT["id"], "resource": names[cid],
+              "open_since": "2026-08-20", "fixed_on": fixed_on} for cid, fixed_on in FIXED]
+    with open(os.path.join(OUT, "history.json"), "w", encoding="utf-8") as fh:
+        json.dump({"open": {}, "fixed": fixed}, fh, indent=1)
     print(f"score {s['score']}, open {s['open']}, critical {s['critical']}, high {s['high']}, fixed {s['fixed_recent']}")
 
 
