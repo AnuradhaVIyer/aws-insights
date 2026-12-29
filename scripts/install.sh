@@ -326,6 +326,11 @@ else
   echo "Using existing $ARTIFACTS_BUCKET"
 fi
 
+# HTTPS-only policy on the artifacts bucket
+policy="{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"DenyInsecureTransport\",\"Effect\":\"Deny\",\"Principal\":\"*\",\"Action\":\"s3:*\",\"Resource\":[\"arn:aws:s3:::${ARTIFACTS_BUCKET}\",\"arn:aws:s3:::${ARTIFACTS_BUCKET}/*\"],\"Condition\":{\"Bool\":{\"aws:SecureTransport\":\"false\"}}}]}"
+aws s3api put-bucket-policy --bucket "$ARTIFACTS_BUCKET" --region "$REGION" --policy "$policy" \
+  || yel "Could not set the HTTPS-only policy on $ARTIFACTS_BUCKET."
+
 # ---------- 7. Package and upload Lambdas ----------
 echo; cyan "== Packaging Lambda functions =="
 "$PY" scripts/package_lambdas.py || fail "Packaging failed."

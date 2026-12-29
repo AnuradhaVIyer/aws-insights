@@ -286,6 +286,17 @@ try {
         Write-Host "Using existing $ArtifactsBucket"
     }
 
+    # HTTPS-only policy on the artifacts bucket
+    $policy = @"
+{"Version":"2012-10-17","Statement":[{"Sid":"DenyInsecureTransport","Effect":"Deny","Principal":"*","Action":"s3:*",
+"Resource":["arn:aws:s3:::$ArtifactsBucket","arn:aws:s3:::$ArtifactsBucket/*"],"Condition":{"Bool":{"aws:SecureTransport":"false"}}}]}
+"@
+    $policyFile = Join-Path ([IO.Path]::GetTempPath()) 'aws-insights-https.json'
+    [IO.File]::WriteAllText($policyFile, $policy)
+    aws s3api put-bucket-policy --bucket $ArtifactsBucket --region $Region --policy "file://$policyFile"
+    if ($LASTEXITCODE -ne 0) { Write-Host "Could not set the HTTPS-only policy on $ArtifactsBucket." -ForegroundColor Yellow }
+    Remove-Item $policyFile -Force -ErrorAction SilentlyContinue
+
     # 7. Package and upload Lambdas
     Write-Host "`n== Packaging Lambda functions ==" -ForegroundColor Cyan
     python scripts/package_lambdas.py
