@@ -231,7 +231,7 @@ try {
 
     Write-Host "`n== Done ==" -ForegroundColor Green
     if ($BucketsKept.Count) { Write-Host ('Kept buckets: ' + ($BucketsKept -join ', ')) }
-    Write-Host 'A Data Export you created yourself in Billing and Cost Management is not removed by this script.'
+    Write-Host 'Note: a Data Export created by the installer is removed with the stack. One created manually is not removed.'
 
 }
 catch {

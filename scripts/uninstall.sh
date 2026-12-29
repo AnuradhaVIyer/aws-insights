@@ -280,4 +280,4 @@ fi
 
 echo; grn "== Done =="
 if [ "${#BUCKETS_KEPT[@]}" -gt 0 ]; then echo "Kept buckets: $(join_by_comma "${BUCKETS_KEPT[@]}")"; fi
-echo "A Data Export you created yourself in Billing and Cost Management is not removed by this script."
+echo "Note: a Data Export created by the installer is removed with the stack. One created manually is not removed."

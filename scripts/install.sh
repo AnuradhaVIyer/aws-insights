@@ -382,6 +382,17 @@ for f in "${folders[@]}"; do
   aws s3 sync "$REPO_ROOT/$f" "s3://$DASHBOARD_BUCKET/" --region "$REGION" || fail "Upload of $f failed."
 done
 
+# First run, so the dashboards have data straight away
+echo; cyan "== Running the first scan =="
+functions=()
+[ "$ENABLE_SECURITY" = "1" ] && functions+=("aws-insights-security-lambda")
+[ "$ENABLE_COST" = "1" ] && functions+=("aws-insights-cost-lambda")
+for fn in "${functions[@]}"; do
+  echo "Running $fn (this can take a few minutes)..."
+  result="$(aws lambda invoke --function-name "$fn" --region "$REGION" --cli-read-timeout 900 --query FunctionError --output text /dev/null)" || result="failed"
+  [ "$result" = "None" ] || yel "$fn did not complete. It will run again on its daily schedule."
+done
+
 # ---------- 10. Finish ----------
 echo; grn "== Done =="
 case "$VIEW_CHOICE" in
@@ -399,4 +410,4 @@ case "$VIEW_CHOICE" in
     echo "No viewing address was created. Arrange access yourself, or re-run with option 1 or 2."
     ;;
 esac
-echo "Data appears after the first scheduled run of each function."
+echo "Dashboards refresh daily. Cost figures can take up to 24 hours to appear."

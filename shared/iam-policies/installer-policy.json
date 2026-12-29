@@ -53,7 +53,10 @@
         "s3:GetBucketOwnershipControls",
         "s3:PutBucketOwnershipControls",
         "s3:GetBucketTagging",
-        "s3:PutBucketTagging"
+        "s3:PutBucketTagging",
+        "s3:GetBucketWebsite",
+        "s3:PutBucketWebsite",
+        "s3:DeleteBucketWebsite"
       ],
       "Resource": "arn:aws:s3:::*aws-insights-*"
     },
@@ -136,7 +139,8 @@
         "iam:CreatePolicyVersion",
         "iam:DeletePolicyVersion",
         "iam:GetPolicyVersion",
-        "iam:ListPolicyVersions"
+        "iam:ListPolicyVersions",
+        "iam:ListEntitiesForPolicy"
       ],
       "Resource": [
         "arn:aws:iam::ACCOUNT_ID:policy/AwsInsightsBcmDataExportsPolicy",
@@ -148,10 +152,13 @@
       "Effect": "Allow",
       "Action": [
         "lambda:CreateFunction",
+        "lambda:InvokeFunction",
         "lambda:DeleteFunction",
         "lambda:GetFunction",
         "lambda:GetFunctionConfiguration",
         "lambda:GetFunctionCodeSigningConfig",
+        "lambda:GetFunctionRecursionConfig",
+        "lambda:GetRuntimeManagementConfig",
         "lambda:UpdateFunctionCode",
         "lambda:UpdateFunctionConfiguration",
         "lambda:AddPermission",
@@ -221,7 +228,9 @@
         "bcm-data-exports:GetTable",
         "bcm-data-exports:ListTables",
         "bcm-data-exports:TagResource",
-        "bcm-data-exports:UntagResource"
+        "bcm-data-exports:UntagResource",
+        "bcm-data-exports:ListTagsForResource",
+        "cur:PutReportDefinition"
       ],
       "Resource": "*"
     },

@@ -339,6 +339,21 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Upload of $f failed." }
     }
 
+    # First run, so the dashboards have data straight away
+    Write-Host "`n== Running the first scan ==" -ForegroundColor Cyan
+    $functions = @()
+    if ($EnableSecurity) { $functions += 'aws-insights-security-lambda' }
+    if ($EnableCost)     { $functions += 'aws-insights-cost-lambda' }
+    foreach ($fn in $functions) {
+        Write-Host "Running $fn (this can take a few minutes)..."
+        $outFile = Join-Path ([IO.Path]::GetTempPath()) "$fn.json"
+        $result = aws lambda invoke --function-name $fn --region $Region --cli-read-timeout 900 --query FunctionError --output text $outFile
+        if ($LASTEXITCODE -ne 0 -or "$result" -ne 'None') {
+            Write-Host "$fn did not complete. It will run again on its daily schedule." -ForegroundColor Yellow
+        }
+        Remove-Item $outFile -Force -ErrorAction SilentlyContinue
+    }
+
     # 10. Finish
     Write-Host "`n== Done ==" -ForegroundColor Green
     switch ($ViewChoice) {
@@ -356,7 +371,7 @@ try {
             Write-Host 'No viewing address was created. Arrange access yourself, or re-run with option 1 or 2.'
         }
     }
-    Write-Host 'Data appears after the first scheduled run of each function.'
+    Write-Host 'Dashboards refresh daily. Cost figures can take up to 24 hours to appear.'
 
 }
 catch {
