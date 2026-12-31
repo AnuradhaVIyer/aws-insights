@@ -259,7 +259,7 @@ case "$arn" in
       arn="$(aws iam get-role --role-name "${role%%/*}" --query Role.Arn --output text 2>/dev/null)" ;;
     esac
     if [ "${USE_TEMP_USER:-0}" = "1" ]; then
-      check "arn:aws:iam::${ACCOUNT_ID}:user/${INSTALLER_USER}" iam:CreateUser iam:DeleteUser iam:AttachUserPolicy iam:DetachUserPolicy iam:CreateAccessKey iam:DeleteAccessKey
+      check "arn:aws:iam::${ACCOUNT_ID}:user/${INSTALLER_USER}" iam:CreateUser iam:DeleteUser iam:AttachUserPolicy iam:DetachUserPolicy iam:CreateAccessKey iam:ListAccessKeys iam:DeleteAccessKey
       check "arn:aws:iam::${ACCOUNT_ID}:policy/${INSTALLER_POLICY}" iam:CreatePolicy iam:DeletePolicy
     else
       check "*" cloudformation:CreateStack cloudformation:DeleteStack s3:CreateBucket s3:DeleteBucket iam:CreateRole iam:DeleteRole iam:PassRole lambda:CreateFunction events:PutRule

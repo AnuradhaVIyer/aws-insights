@@ -209,7 +209,9 @@ The first release supports `us-east-1` only.
 - AWS CLI v2, signed in to the account where AWS Insights will run
 - Python 3.9 or later (`python` on Windows, `python3` elsewhere)
 - A copy of this repository
-- An IAM user or role that can create IAM users and policies (used with the temporary installer user), or an administrator if the temporary user is not used
+- One of the following:
+  - With the temporary installer user (created and removed by the script): your own login must be allowed to run `iam:CreatePolicy`, `iam:DeletePolicy`, `iam:CreateUser`, `iam:DeleteUser`, `iam:AttachUserPolicy`, `iam:DetachUserPolicy`, `iam:CreateAccessKey`, `iam:ListAccessKeys` and `iam:DeleteAccessKey`. These are powerful rights, so give them only to a trusted login.
+  - Without it: an administrator, or a login with all the permissions listed in *Permissions needed to deploy*, including the matching delete permissions for uninstall.
 
 ### Install
 

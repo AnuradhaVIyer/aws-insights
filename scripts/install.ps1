@@ -221,7 +221,7 @@ try {
         if ($arn -match ':assumed-role/([^/]+)/') { $arn = aws iam get-role --role-name $Matches[1] --query Role.Arn --output text 2>$null }
         if ($UseTempUser) {
             $checks = @(
-                @{ Actions = @('iam:CreateUser','iam:DeleteUser','iam:AttachUserPolicy','iam:DetachUserPolicy','iam:CreateAccessKey','iam:DeleteAccessKey'); Resource = "arn:aws:iam::${AccountId}:user/$InstallerUser" },
+                @{ Actions = @('iam:CreateUser','iam:DeleteUser','iam:AttachUserPolicy','iam:DetachUserPolicy','iam:CreateAccessKey','iam:ListAccessKeys','iam:DeleteAccessKey'); Resource = "arn:aws:iam::${AccountId}:user/$InstallerUser" },
                 @{ Actions = @('iam:CreatePolicy','iam:DeletePolicy'); Resource = "arn:aws:iam::${AccountId}:policy/$InstallerPolicy" })
         } else {
             $checks = @(@{ Actions = @('cloudformation:CreateStack','cloudformation:DeleteStack','s3:CreateBucket','s3:DeleteBucket','iam:CreateRole','iam:DeleteRole','iam:PassRole','lambda:CreateFunction','events:PutRule'); Resource = '*' })
