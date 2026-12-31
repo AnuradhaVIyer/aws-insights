@@ -215,6 +215,30 @@ try {
 
     $UseTempUser = AskYesNo "`nUse a temporary installer user with limited permissions? (recommended)" $true
 
+        # Permission check
+    $arn = aws sts get-caller-identity --query Arn --output text
+    if ($arn -notlike '*:root') {
+        if ($arn -match ':assumed-role/([^/]+)/') { $arn = aws iam get-role --role-name $Matches[1] --query Role.Arn --output text 2>$null }
+        if ($UseTempUser) {
+            $checks = @(
+                @{ Actions = @('iam:CreateUser','iam:DeleteUser','iam:AttachUserPolicy','iam:DetachUserPolicy','iam:CreateAccessKey','iam:DeleteAccessKey'); Resource = "arn:aws:iam::${AccountId}:user/$InstallerUser" },
+                @{ Actions = @('iam:CreatePolicy','iam:DeletePolicy'); Resource = "arn:aws:iam::${AccountId}:policy/$InstallerPolicy" })
+        } else {
+            $checks = @(@{ Actions = @('cloudformation:CreateStack','cloudformation:DeleteStack','s3:CreateBucket','s3:DeleteBucket','iam:CreateRole','iam:DeleteRole','iam:PassRole','lambda:CreateFunction','events:PutRule'); Resource = '*' })
+        }
+        $problems = @()
+        foreach ($c in $checks) {
+            $names = $c.Actions
+            $denied = aws iam simulate-principal-policy --policy-source-arn "$arn" --action-names $names --resource-arns $c.Resource --query "EvaluationResults[?EvalDecision!='allowed'].EvalActionName" --output text 2>$null
+            if ($LASTEXITCODE -ne 0) { $problems += '(could not be checked)'; break }
+            if ($denied) { $problems += $denied }
+        }
+        if ($problems) {
+            Write-Host "Permission check: $($problems -join ' ')" -ForegroundColor Yellow
+            if (-not (AskYesNo 'Continue anyway?' $false)) { throw 'Stopped. Nothing was changed.' }
+        }
+    }
+
     Write-Host "`nBucket naming:"
     Write-Host "  1) Account ID suffix, e.g. aws-insights-dashboard-$AccountId (default)"
     Write-Host '  2) Organization prefix, e.g. my-org-aws-insights-dashboard'

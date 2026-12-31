@@ -147,6 +147,12 @@ echo "AWS account: $ACCOUNT_ID   Region: $REGION"
 
 # ---------- 2. Find what was installed ----------
 echo; cyan "== Looking for the installed stack =="
+if ! stack_error="$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$REGION" 2>&1 >/dev/null)"; then
+  case "$stack_error" in
+    *"does not exist"*) ;;
+    *) fail "Could not read the stack: $stack_error" ;;
+  esac
+fi
 STACK_EXISTS=0
 STACK_PARAMS=""
 if STACK_PARAMS="$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$REGION" \
@@ -214,6 +220,34 @@ DELETE_LOGS=0
 ask_yes_no "Delete the Lambda log groups?" y && DELETE_LOGS=1
 USE_TEMP_USER=0
 ask_yes_no "Use a temporary installer user with limited permissions? (recommended)" y && USE_TEMP_USER=1
+
+# Permission check
+problems=""
+check() {
+  local resource="$1" out; shift
+  out="$(aws iam simulate-principal-policy --policy-source-arn "$arn" --action-names "$@" --resource-arns "$resource" \
+        --query 'EvaluationResults[?EvalDecision!=`allowed`].EvalActionName' --output text 2>/dev/null)" || out="(could-not-be-checked)"
+  if [ -n "$out" ]; then problems="$problems $out"; fi
+}
+arn="$(aws sts get-caller-identity --query Arn --output text)"
+case "$arn" in
+  *:root) ;;
+  *)
+    case "$arn" in *:assumed-role/*)
+      role="${arn#*:assumed-role/}"
+      arn="$(aws iam get-role --role-name "${role%%/*}" --query Role.Arn --output text 2>/dev/null)" ;;
+    esac
+    if [ "${USE_TEMP_USER:-0}" = "1" ]; then
+      check "arn:aws:iam::${ACCOUNT_ID}:user/${INSTALLER_USER}" iam:CreateUser iam:DeleteUser iam:AttachUserPolicy iam:DetachUserPolicy iam:CreateAccessKey iam:DeleteAccessKey
+      check "arn:aws:iam::${ACCOUNT_ID}:policy/${INSTALLER_POLICY}" iam:CreatePolicy iam:DeletePolicy
+    else
+      check "*" cloudformation:CreateStack cloudformation:DeleteStack s3:CreateBucket s3:DeleteBucket iam:CreateRole iam:DeleteRole iam:PassRole lambda:CreateFunction events:PutRule
+    fi
+    if [ -n "$problems" ]; then
+      yel "Permission check:$problems"
+      ask_yes_no "Continue anyway?" n || fail "Stopped. Nothing was changed."
+    fi ;;
+esac
 
 join_by_comma() { local out="" x; for x in "$@"; do out="${out}${out:+, }${x}"; done; echo "${out:-none}"; }
 

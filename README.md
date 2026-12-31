@@ -209,6 +209,7 @@ The first release supports `us-east-1` only.
 - AWS CLI v2, signed in to the account where AWS Insights will run
 - Python 3.9 or later (`python` on Windows, `python3` elsewhere)
 - A copy of this repository
+- An IAM user or role that can create IAM users and policies (used with the temporary installer user), or an administrator if the temporary user is not used
 
 ### Install
 
@@ -235,7 +236,7 @@ The script asks for:
 | Enable the security scan | Yes |
 | Enable the cost dashboard | Yes |
 | Create the daily cost Data Export (payer account only) | Yes |
-| Include idle-resource checks | No |
+| Include idle-resource checks | Yes |
 | How to view the dashboards | CloudFront |
 | Use a temporary installer user | Yes |
 | Bucket naming | Account ID suffix |

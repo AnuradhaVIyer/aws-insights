@@ -242,6 +242,34 @@ echo
 USE_TEMP_USER=0
 if ask_yes_no "Use a temporary installer user with limited permissions? (recommended)" y; then USE_TEMP_USER=1; fi
 
+# Permission check
+problems=""
+check() {
+  local resource="$1" out; shift
+  out="$(aws iam simulate-principal-policy --policy-source-arn "$arn" --action-names "$@" --resource-arns "$resource" \
+        --query 'EvaluationResults[?EvalDecision!=`allowed`].EvalActionName' --output text 2>/dev/null)" || out="(could-not-be-checked)"
+  if [ -n "$out" ]; then problems="$problems $out"; fi
+}
+arn="$(aws sts get-caller-identity --query Arn --output text)"
+case "$arn" in
+  *:root) ;;
+  *)
+    case "$arn" in *:assumed-role/*)
+      role="${arn#*:assumed-role/}"
+      arn="$(aws iam get-role --role-name "${role%%/*}" --query Role.Arn --output text 2>/dev/null)" ;;
+    esac
+    if [ "${USE_TEMP_USER:-0}" = "1" ]; then
+      check "arn:aws:iam::${ACCOUNT_ID}:user/${INSTALLER_USER}" iam:CreateUser iam:DeleteUser iam:AttachUserPolicy iam:DetachUserPolicy iam:CreateAccessKey iam:DeleteAccessKey
+      check "arn:aws:iam::${ACCOUNT_ID}:policy/${INSTALLER_POLICY}" iam:CreatePolicy iam:DeletePolicy
+    else
+      check "*" cloudformation:CreateStack cloudformation:DeleteStack s3:CreateBucket s3:DeleteBucket iam:CreateRole iam:DeleteRole iam:PassRole lambda:CreateFunction events:PutRule
+    fi
+    if [ -n "$problems" ]; then
+      yel "Permission check:$problems"
+      ask_yes_no "Continue anyway?" n || fail "Stopped. Nothing was changed."
+    fi ;;
+esac
+
 echo
 echo "Bucket naming:"
 echo "  1) Account ID suffix, e.g. aws-insights-dashboard-$ACCOUNT_ID (default)"
