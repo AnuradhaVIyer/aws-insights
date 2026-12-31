@@ -1,0 +1,256 @@
+# shared/cloudformation/launch.yaml
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  AWS Insights one-click install (us-east-1). Copies a published release into
+  this account, deploys setup.yaml as a nested stack, uploads the dashboard
+  pages and starts the first scans.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: Organization }
+        Parameters: [OrganizationName, MonthlyBudget]
+      - Label: { default: Dashboard and bucket names }
+        Parameters: [DashboardAccess, BucketPrefix]
+      - Label: { default: Features }
+        Parameters: [CreateCostExport, EnableIdleScan]
+      - Label: { default: Release (no change needed) }
+        Parameters: [ReleaseBucket, ReleaseVersion]
+
+Parameters:
+  OrganizationName:
+    Type: String
+    Default: My Organization
+    MaxLength: 60
+    AllowedPattern: "^[A-Za-z0-9 ._&-]+$"
+    Description: Name shown on the dashboards.
+
+  MonthlyBudget:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    Description: Monthly AWS budget in US dollars. Use 0 if there is no budget.
+
+  CreateCostExport:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Create the daily FOCUS 1.2 Data Export for the cost page.
+
+  EnableIdleScan:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Look for idle resources (read-only).
+
+  DashboardAccess:
+    Type: String
+    Default: CloudFront
+    AllowedValues: [CloudFront, S3 website]
+    Description: >-
+      CloudFront gives an HTTPS address. S3 website gives an HTTP address and
+      makes the dashboard data public. It fails if the account blocks public
+      S3 access.
+
+  BucketPrefix:
+    Type: String
+    Default: ""
+    MaxLength: 20
+    AllowedPattern: "^([a-z0-9]([a-z0-9-]{0,18}[a-z0-9])?)?$"
+    ConstraintDescription: Use up to 20 lowercase letters, numbers and hyphens.
+    Description: >-
+      Optional, for example my-org. Blank gives names like
+      aws-insights-dashboard-<account ID>. A prefix gives names like
+      my-org-aws-insights-dashboard. Use lowercase letters, numbers and
+      hyphens. If a name is already taken, try another prefix.
+
+  ReleaseBucket:
+    Type: String
+    Default: aws-insights-releases
+
+  ReleaseVersion:
+    Type: String
+    Default: v0.2.0-beta
+
+Conditions:
+  HasPrefix: !Not [!Equals [!Ref BucketPrefix, ""]]
+  UseCloudFront: !Equals [!Ref DashboardAccess, CloudFront]
+
+Rules:
+  UsEast1Only:
+    Assertions:
+      - Assert: !Equals [!Ref "AWS::Region", us-east-1]
+        AssertDescription: This release supports us-east-1 only.
+
+Resources:
+  ArtifactsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !If [HasPrefix, !Sub "${BucketPrefix}-aws-insights-artifacts", !Sub "aws-insights-artifacts-${AWS::AccountId}"]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  ArtifactsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ArtifactsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt ArtifactsBucket.Arn
+              - !Sub "${ArtifactsBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": "false"
+
+  # A named role makes the console ask for the named IAM acknowledgement,
+  # which the nested stack also needs.
+  LaunchHelperRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: aws-insights-launch-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: "sts:AssumeRole"
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: LaunchHelperAccess
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub "arn:aws:s3:::${ReleaseBucket}/*"
+              - Effect: Allow
+                Action: [s3:PutObject, s3:DeleteObject]
+                Resource: !Sub "${ArtifactsBucket.Arn}/*"
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt ArtifactsBucket.Arn
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !If [HasPrefix, !Sub "arn:aws:s3:::${BucketPrefix}-aws-insights-dashboard/*", !Sub "arn:aws:s3:::aws-insights-dashboard-${AWS::AccountId}/*"]
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource:
+                  - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:aws-insights-security-lambda"
+                  - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:aws-insights-cost-lambda"
+
+  LaunchHelperFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.12
+      Handler: index.handler
+      Role: !GetAtt LaunchHelperRole.Arn
+      Timeout: 300
+      Code:
+        ZipFile: |
+          import boto3
+          import cfnresponse
+
+          s3 = boto3.client("s3")
+
+
+          def copy(p, source, bucket, key):
+              s3.copy_object(
+                  Bucket=bucket,
+                  Key=key,
+                  CopySource={"Bucket": p["Source"], "Key": p["Version"] + "/" + source},
+              )
+
+
+          def handler(event, context):
+              p = event["ResourceProperties"]
+              request = event["RequestType"]
+              status = cfnresponse.SUCCESS
+              try:
+                  if p["Action"] == "zips":
+                      if request == "Delete":
+                          pages = s3.get_paginator("list_objects_v2")
+                          for page in pages.paginate(Bucket=p["Target"]):
+                              for item in page.get("Contents", []):
+                                  s3.delete_object(Bucket=p["Target"], Key=item["Key"])
+                      else:
+                          for name in p["Files"]:
+                              copy(p, name, p["Target"], p["Version"] + "/" + name)
+                  elif request != "Delete":
+                      for name in p["Files"]:
+                          copy(p, "web/" + name, p["Target"], name)
+                      client = boto3.client("lambda")
+                      for fn in p["Functions"]:
+                          client.invoke(FunctionName=fn, InvocationType="Event")
+              except Exception as error:
+                  print(error)
+                  status = cfnresponse.FAILED
+              # A fixed ID stops an update from triggering a delete.
+              cfnresponse.send(event, context, status, {}, p["Action"])
+
+  ReleaseFiles:
+    Type: Custom::ReleaseFiles
+    DependsOn: ArtifactsBucketPolicy
+    Properties:
+      ServiceToken: !GetAtt LaunchHelperFunction.Arn
+      Action: zips
+      Source: !Ref ReleaseBucket
+      Version: !Ref ReleaseVersion
+      Target: !Ref ArtifactsBucket
+      Files: [security-lambda.zip, cost-lambda.zip]
+
+  AppStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: ReleaseFiles
+    Properties:
+      TemplateURL: !Sub "https://${ReleaseBucket}.s3.amazonaws.com/${ReleaseVersion}/setup.yaml"
+      Parameters:
+        OrganizationName: !Ref OrganizationName
+        MonthlyBudget: !Ref MonthlyBudget
+        DashboardBucketName: !If [HasPrefix, !Sub "${BucketPrefix}-aws-insights-dashboard", !Sub "aws-insights-dashboard-${AWS::AccountId}"]
+        ExportBucketName: !If [HasPrefix, !Sub "${BucketPrefix}-aws-insights-export", !Sub "aws-insights-export-${AWS::AccountId}"]
+        ExportPrefix: cost-exports
+        CreateCostExport: !Ref CreateCostExport
+        EnableIdleScan: !Ref EnableIdleScan
+        EnableCloudFront: !If [UseCloudFront, "true", "false"]
+        EnableS3Website: !If [UseCloudFront, "false", "true"]
+        LambdaCodeBucket: !Ref ArtifactsBucket
+        LambdaCodeKeyPrefix: !Ref ReleaseVersion
+
+  PublishDashboards:
+    Type: Custom::PublishDashboards
+    DependsOn: AppStack
+    Properties:
+      ServiceToken: !GetAtt LaunchHelperFunction.Arn
+      Action: pages
+      Source: !Ref ReleaseBucket
+      Version: !Ref ReleaseVersion
+      Target: !If [HasPrefix, !Sub "${BucketPrefix}-aws-insights-dashboard", !Sub "aws-insights-dashboard-${AWS::AccountId}"]
+      Files: [index.html, cost-dashboard.html, security-dashboard.html]
+      Functions: [aws-insights-security-lambda, aws-insights-cost-lambda]
+
+Outputs:
+  DashboardUrl:
+    Description: >-
+      Open the dashboard here. An http address means S3 website access, so
+      anyone with the address can read the data.
+    Value: !If
+      - UseCloudFront
+      - !Sub
+        - "https://${Domain}"
+        - Domain: !GetAtt AppStack.Outputs.CloudFrontDomainName
+      - !GetAtt AppStack.Outputs.DashboardWebsiteUrl

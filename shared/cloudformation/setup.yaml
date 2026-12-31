@@ -276,7 +276,6 @@ Resources:
   SecurityScannerFunction:
     Type: AWS::Lambda::Function
     Condition: UseSecurity
-    DependsOn: SecurityScannerLambdaRole
     Properties:
       FunctionName: aws-insights-security-lambda
       Runtime: python3.12
@@ -508,7 +507,6 @@ Resources:
   CostMeterFunction:
     Type: AWS::Lambda::Function
     Condition: UseCost
-    DependsOn: CostMeterLambdaRole
     Properties:
       FunctionName: aws-insights-cost-lambda
       Runtime: python3.12

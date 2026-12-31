@@ -1,0 +1,54 @@
+# .github/workflows/release.yml
+name: Publish release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  RELEASE_BUCKET: aws-insights-releases
+  AWS_REGION: us-east-1
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_RELEASE_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Stop if this version is already published
+        run: |
+          count=$(aws s3api list-objects-v2 --bucket "$RELEASE_BUCKET" \
+            --prefix "$GITHUB_REF_NAME/" --max-keys 1 --query KeyCount --output text)
+          if [ "$count" != "0" ]; then
+            echo "$GITHUB_REF_NAME is already published. Use a new tag."
+            exit 1
+          fi
+
+      - name: Package the Lambda functions
+        run: python scripts/package_lambdas.py
+
+      - name: Assemble the release
+        run: |
+          mkdir -p release/web
+          cp dist/security-lambda.zip dist/cost-lambda.zip release/
+          cp shared/cloudformation/setup.yaml shared/cloudformation/launch.yaml release/
+          cp overview/index.html cost/dashboard/cost-dashboard.html \
+             security/dashboard/security-dashboard.html release/web/
+          sed -i "/^  ReleaseBucket:/,/Default:/ s|Default:.*|Default: $RELEASE_BUCKET|" release/launch.yaml
+          sed -i "/^  ReleaseVersion:/,/Default:/ s|Default:.*|Default: $GITHUB_REF_NAME|" release/launch.yaml
+
+      - name: Upload
+        run: aws s3 cp release "s3://$RELEASE_BUCKET/$GITHUB_REF_NAME/" --recursive
