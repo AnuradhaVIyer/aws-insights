@@ -98,7 +98,7 @@ To run only for specific entries in your config, invoke with `{"accounts": ["Org
 | 15 | VPC flow logs disabled | Medium | VPC without a flow log |
 | 16 | AWS Config not enabled | Medium | Region without an active configuration recorder |
 | 17 | S3 buckets accept non-HTTPS requests | Medium | No bucket policy denying requests without secure transport |
-| 18 | IAM access that is too broad | High | A user, group or role allowed all actions, or every action of a service such as `s3:*`, on all resources |
+| 18 | IAM access that is too broad | High | A user, group or role allowed all actions, or all IAM actions (`iam:*`), on all resources |
 | 19 | Log retention too short | Low | Log group retention under 90 days, or under 365 days when `hipaa_in_scope` is `true` in configuration |
 | 20 | No budget alerts | Low | No budgets defined |
 | 21 | Root account access keys | Critical | Account summary shows a root access key |
