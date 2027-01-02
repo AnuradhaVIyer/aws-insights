@@ -138,7 +138,7 @@ CATALOG = [
            "Data in transit can be intercepted over plain HTTP.",
            "Add a bucket policy that denies requests when aws:SecureTransport is false"),
     _check(18, "IAM access that is too broad", "high", "IAM", "HCS",
-           "Full access, or full control of IAM, magnifies any compromise.",
+           "Full access, to everything or to a whole service, magnifies any compromise.",
             "Remove full access|Grant only what is needed|Keep one admin with MFA"),
     _check(19, "Log retention is too short", "low", "CloudWatch", "HS",
            "Log groups kept for less than the required minimum (90 days, or 365 days when HIPAA is in scope) leave gaps for investigations and audits.",
@@ -381,10 +381,10 @@ def iam_checks(creds):
         def access(doc):
             if doc_allows_all(doc):
                 return {"full access"}
-            return {"full IAM access"
+            return {a.split(":")[0].lower()
                     for s in statements(doc)
                     if s.get("Effect") == "Allow" and "*" in as_list(s.get("Resource"))
-                    for a in as_list(s.get("Action")) if a.lower() == "iam:*"}
+                    for a in as_list(s.get("Action")) if a.endswith(":*")}
 
         managed = {pol["Arn"]: access(ver["Document"])
                    for page in pages for pol in page["Policies"]
