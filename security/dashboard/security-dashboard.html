@@ -247,6 +247,7 @@
   .dd-title{font-family:var(--mono); font-size:10px; color:var(--text-faint); text-transform:uppercase; letter-spacing:.06em; margin:12px 0 6px; font-weight:600;}
   .fix-list{margin:0 0 0 18px; font-size:12px; color:var(--text-dim); line-height:1.7;}
   .res-list{font-family:var(--mono); font-size:11px; color:var(--text-dim); word-break:break-all; line-height:1.7;}
+  .res-btn{font:inherit; font-size:11px; color:var(--text-dim); background:none; border:1px solid var(--border); border-radius:6px; padding:1px 8px; margin:4px 0; cursor:pointer;}
   .tag{display:inline-block; font-family:var(--mono); font-size:10px; color:var(--text-dim); border:1px solid var(--border); border-radius:6px; padding:1px 6px; margin:10px 4px 0 0;}
   .fw-row{display:flex; gap:8px; align-items:center; padding:7px 0; border-top:1px solid var(--border); font-size:12px; color:var(--text-dim);}
   .fw-row .nm{flex:1;}
@@ -585,8 +586,10 @@ function renderFindings(){
   $('findGrid').innerHTML = list.map(f=>{
     const c = cat[f.check_id];
     const since = f.status==='fixed' ? `fixed ${fmtShort(f.fixed_on)}` : `${ACCOUNT_CHECKS.includes(f.check_id) ? 'account-wide' : `${f.resources} resource${f.resources===1?'':'s'}`} · open since ${fmtShort(f.first_seen)}`;
-    const more = f.resources>f.resource_ids.length ? `<div>and ${f.resources-f.resource_ids.length} more</div>` : '';
-    const bad = (f.status==='open' && f.resource_ids.length && !ACCOUNT_CHECKS.includes(f.check_id)) ? `<div class="dd-title">Affected resources</div><div class="res-list">${f.resource_ids.map(r=>`<div>${esc(r)}</div>`).join('')}${more}</div>` : '';
+    const item = r=>`<div class="res-item">${esc(r)}</div>`;
+    const hidden = f.resource_ids.length-10;
+    const more = hidden>0 ? `<div class="res-extra" hidden>${f.resource_ids.slice(10).map(item).join('')}</div><button type="button" class="res-btn" data-more="${hidden}">and ${hidden} more</button>` : '';
+    const bad = (f.status==='open' && f.resource_ids.length && !ACCOUNT_CHECKS.includes(f.check_id)) ? `<div class="dd-title">Affected resources <button type="button" class="res-btn" data-copy>Copy list</button></div><div class="res-list">${f.resource_ids.slice(0,10).map(item).join('')}${more}</div>` : '';
     const done = FX.filter(x=>x.check_id===f.check_id && x.account_id===f.account_id);
     const res = bad + (done.length ? `<div class="dd-title">Fixed</div><div class="res-list">${done.map(x=>`<div>${ACCOUNT_CHECKS.includes(x.check_id) ? '' : esc(x.resource)+', '}${esc(fmtDate(x.fixed_on))}</div>`).join('')}</div>` : '');
     return `<div class="svc-card" data-expand="1">
@@ -765,7 +768,31 @@ async function load(){
 async function boot(){ try{ await load(); }catch(e){ showError(e.message); } }
 
 // ---------- Events ----------
+function copyText(text){
+  if(navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  const box = document.createElement('textarea');
+  box.value = text;
+  document.body.appendChild(box);
+  box.select();
+  const ok = document.execCommand('copy');
+  box.remove();
+  return ok ? Promise.resolve() : Promise.reject();
+}
 document.addEventListener('click', e=>{
+  const btn = e.target.closest('.res-btn');
+  if(btn && btn.hasAttribute('data-more')){
+    const extra = btn.previousElementSibling;
+    extra.hidden = !extra.hidden;
+    btn.textContent = extra.hidden ? `and ${btn.dataset.more} more` : 'Show less';
+    return;
+  }
+  if(btn){
+    const items = btn.closest('.drilldown').querySelector('.res-list').querySelectorAll('.res-item');
+    copyText([...items].map(x=>x.textContent).join('\n'))
+      .then(()=>btn.textContent='Copied', ()=>btn.textContent='Copy failed');
+    return;
+  }
+  if(e.target.closest('.drilldown')) return;
   const card = e.target.closest('[data-expand]');
   if(card) card.classList.toggle('expanded');
 });

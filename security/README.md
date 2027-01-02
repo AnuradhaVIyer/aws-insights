@@ -173,11 +173,13 @@ Demo scan files can include a `series` section mapping checks to weeks of a 12-w
 
 Under the score, the dashboard shows how it was reached, for example "15 passed · 11 failed · 2 optional (off) · 3 not applicable", which add up to the 31 checks. Optional (off) means GuardDuty or Security Hub is switched off. Optional checks, checks that are not applicable and checks that could not run are not scored. These figures are written to the report as `summary.passed`, `summary.failed` and `summary.not_applicable`.
 
+Each finding lists its affected resources. The first 10 are shown, "and N more" expands the rest, and "Copy list" copies all the names.
+
 The "Show passed checks" button opens a table of all 31 checks with their result: passed, not applicable, or optional and switched off. A passed check is one where the problem named in its title was not found. Checks fixed in the last 30 days are marked with the fix date. The per-check results are written to the report as `check_status`, with one entry per check and a status of `pass`, `fail`, `optional`, `na` or `error`.
 
 ## Fixed history
 
-Each scan is compared with the previous one. A resource that is no longer failing is added to `history.json` with the date it was first seen failing and the date it was found fixed. Entries are kept permanently and shown under "Show fixed history". A deleted resource is also listed as fixed. Nothing is marked as fixed for a check that reported an error. Account-wide checks (1, 5, 10, 20 and 21) show no resource name.
+Each scan is compared with the previous one. A resource that is no longer failing is added to `history.json` with the date it was first seen failing and the date it was found fixed. Entries are kept permanently and shown under "Show fixed history". A deleted resource is also listed as fixed. A resource that fails again is removed from the fixed history. Nothing is marked as fixed for a check that reported an error. Account-wide checks (1, 5, 10, 20 and 21) show no resource name.
 
 ## Overview summary
 

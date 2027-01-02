@@ -865,6 +865,9 @@ def update_history(history, previous, results, today_s):
                     for k, (label, since) in before.items() if k not in now
                 ]
             history["open"][slot] = now
+            history["fixed"] = [x for x in history["fixed"]
+                                if not (x["check_id"] == cid and x["account_id"] == acct_id
+                                        and resource_key(cid, x["resource"]) in now)]
     return history
 
 
@@ -884,7 +887,7 @@ def build_report(customer, accounts, results, previous, today):
             if r["status"] == "fail":
                 findings.append({
                     "check_id": cid, "account_id": acct["id"], "status": "open",
-                    "resources": r["count"], "resource_ids": r["resources"][:10], "regions": regions_of(r["resources"]),
+                    "resources": r["count"], "resource_ids": r["resources"], "regions": regions_of(r["resources"]),
                     "first_seen": prev_open[key]["first_seen"] if key in prev_open else today_s,
                     "fixed_on": None,
                 })
